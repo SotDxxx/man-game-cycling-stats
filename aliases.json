@@ -5,6 +5,8 @@
  "races": {},
  "classes": {},
  "_classes": "Tving en løbsklasse, f.eks. \"Tour of Norway\": \"HC\"",
+ "season_classes": {"2025": {"tour-of-america": "HC"}},
+ "_season_classes": "Klasse i en bestemt sæson, når den aftalte klasse er en anden end kalenderens",
  "flags": {
   "tour-of-the-middle-east": "ae",
   "balkans-international": "hr",

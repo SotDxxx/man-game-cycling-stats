@@ -12,8 +12,11 @@ for p in glob.glob('data/ref/2*.json'):
     r=json.load(open(p,encoding='utf-8')); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
 NONE={'r':{},'t':{}}
 CAL={int(p[-9:-5]):{slug(r['name']):r for r in json.load(open(p,encoding='utf-8'))} for p in glob.glob('data/ref/calendar-*.json')}
-for c in CAL.values():
+PUBLIC=[]                                  # 'Data notes' på siden: fejl i forummets egne opslag, og hvad siden gør ved dem
+for y,c in CAL.items():
     for k,r in c.items(): r['nat']=alias['flags'].get(k,r['nat'])
+    for k,v in alias.get('season_classes',{}).get(str(y),{}).items():
+        if k in c and c[k]['cls']!=v: PUBLIC.append([f'{y}-{k}',y,None,None,'Class',f"Listed as {c[k]['cls']} in the season calendar, but scored as {v}. This site uses {v}."]); c[k]['cls']=v
 PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data/ref/profiles-*.json')}
 def planned(y,sl):
     """Løbet i sæsonens kalender. Små staveforskelle ('Tour du Romandie') accepteres."""
@@ -24,7 +27,6 @@ for y in sorted(REF):
 iso=lambda k:FLAG['ioc'].get(INFO[k][3]) if k in INFO else None
 riders=C.defaultdict(lambda:{'name':'','teams':{},'res':[],'pts':C.Counter(),'wc':C.Counter()})
 teams=C.defaultdict(lambda:{'name':'','season':0,'riders':{},'res':[],'tot':[0,0,0],'pts':0,'wc':0,'races':{}})
-PUBLIC=[]                                  # 'Data notes' på siden: fejl i forummets egne opslag, og hvad siden gør ved dem
 def public(R,n,what,text): PUBLIC.append([f"{R['season']}-{slug(R['name'])}",R['season'],n,R['stages'][str(n)]['tid'],what,text])
 KN={'points':'points','kom':'mountains','youth':'youth','teams':'team'}
 def audit(R):
@@ -260,6 +262,12 @@ def stat(r):
 races.sort(key=lambda r:r['log'][-1][-1] if r['log'] else 0,reverse=True)
 # index.json er lille og hentes altid; ryttere.json (stor) kun når en side skal bruge den.
 cal={y:[[r['name'],r['nat'],r['cls'],r.get('date'),r['stages'],k,PROF.get(y,{}).get(k,{}).get('n',0),CALID.get((y,k))] for k,r in sorted(c.items(),key=lambda q:q[1].get('date') or [99])] for y,c in CAL.items() if y>=max(r['season'] for r in races) or any(r['season']==y for r in races)}
+# Et holds historik følger manageren: hvert hold kobles til højst ét hold i en tidligere sæson. Udviklingshold og andre hold holdes adskilt.
+LINE={}; taken=set()
+for k,t in sorted(teams.items(),key=lambda q:-q[1]['season']):
+    LINE.setdefault(k,k); m=set(t.get('managers') or []); dev=t.get('div')=='DEV'
+    old=[(q['season'],slug(q['name'])==slug(t['name']),len(m&set(q.get('managers') or [])),j) for j,q in teams.items() if q['season']<t['season'] and j not in taken and (q.get('div')=='DEV')==dev and (m&set(q.get('managers') or []) or not(m and q.get('managers')) and slug(q['name'])==slug(t['name']))]
+    if old: j=max(old)[3]; taken.add(j); LINE[j]=LINE[k]
 feed=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])[:10]
 RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat')] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
@@ -267,7 +275,7 @@ for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
 dump('notes.json',PUBLIC)
 dump('riders.json',RL)
 dump('index.json',{'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'cal':cal,'feed':feed,'top':top,'races':[{k:v for k,v in r.items() if k!='log'} for r in races],
- 'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc']] for k,t in teams.items()],key=lambda x:x[1].lower())})
+ 'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc'],LINE[k]] for k,t in teams.items()],key=lambda x:x[1].lower())})
 h=open('site/index.html',encoding='utf-8').read()
 for f in('app.js','style.css'): h=re.sub(re.escape(f)+r'(\?v=\w+)?"',f'{f}?v={zlib.crc32(open("site/"+f,"rb").read()):08x}"',h)
 open('site/index.html','w',encoding='utf-8').write(h)
