@@ -25,7 +25,7 @@ Statistikside for PCM.daily Man-Game. Siden er statisk og kræver hverken login,
 - En pointtabel udelades, hvis de fleste af dens ryttere ikke kørte løbet (fejl i forumindlægget).
 
 - Point: `scripts/points.py` ud fra `data/ref/points-<sæson>.json`. Wildcards får ikke talt point; de vises med gult.
-- Klasse: mærket [HC]/[C1]/[C2] i rapporten. Mangler det i HC/C1, er 18 eller flere PCT-hold = HC. Kan tvinges under `classes` i `aliases.json`.
+- Klasse, antal etaper, land og kommende løb: `data/ref/calendar-<sæson>.json`, lavet med `scripts/season_calendar.py` ud fra spillets kalender. Gælder kun den ene sæson. PCT GTM bruger HC-skalaen, og CT GTM bruger C2-skalaen. Uden kalender udledes klassen af holdene.
 
 ## Hent ældre resultater i etaper
 Actions > Opdater resultater > Run workflow, og skriv f.eks. `200` i feltet. Næste kørsel fortsætter, hvor den slap.
