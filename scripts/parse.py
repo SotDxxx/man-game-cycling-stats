@@ -11,14 +11,15 @@ def slug(s):
 def title(t):
     """'Paris Nice - Stage 5' -> ('Paris Nice', 5). Endagsløb giver (navn, None); 'Final Result' giver (navn, 'final')."""
     t=re.sub(r'\s+',' ',t.replace('’',"'").replace('`',"'")).strip()
+    t=re.sub(r'\s*-\s*(finished|done|results?)$','',t,flags=re.I)
     if m:=re.match(r'(.+?)[\s:,–-]+(?:stage|etape) ?(\d+)\b',t,re.I): return m[1].strip(),int(m[2])
     if m:=re.match(r'(.+?)[\s:,–-]+prologue\b',t,re.I): return m[1].strip(),0
     if m:=re.match(r'(.+?)[\s:,–-]+final (?:result|standing|gc)s?\b',t,re.I): return m[1].strip(),'final'
     return t,None
 def secs(s):
     """'6h16'34' / '17'52' / '+ 1h06'39' / '+ 35' -> sekunder. None hvis det ikke er en tid."""
-    m=re.fullmatch(r"\+?\s*(?:(\d+)h)?(?:(\d+)')?(\d+)(?:''|\")?",s.replace('’',"'").strip())
-    return None if not m else int(m[1] or 0)*3600+int(m[2] or 0)*60+int(m[3])
+    m=re.fullmatch(r"\+?\s*(-)?\s*(?:(\d+)h)?(?:(\d+)')?(\d+)(?:''|\")?",s.replace('’',"'").strip())
+    return None if not m else (-1 if m[1] else 1)*(int(m[2] or 0)*3600+int(m[3] or 0)*60+int(m[4]))
 def race_class(page):
     """Rapporterne er ofte mærket [HC], [C1] eller [C2]."""
     m=re.search(r'\[(PTHC|HC|C1|C2)\]',text(page[page.find('forum_breadcrumbs'):][:90000])); return m and m[1]
@@ -42,6 +43,7 @@ def parse(page):
         lines=[l for l in (text(x) for x in re.split(r'<br ?/?>|</?div[^>]*>|</?table[^>]*>|</?tr>|</?td>',pre)) if l]
         label=lines[-1].rstrip(': ') if lines else ''
         raw=[[unmangle(text(x)) for x in re.findall(r'<td[^>]*>(.*?)</td>',r,re.S)] for r in re.findall(r'<tr>(.*?)</tr>',m[1],re.S)]
+        while raw and len(raw[0])==1 and raw[0]!=['NC']: raw=raw[1:]
         if raw and raw[0] and not raw[0][0].isdigit() and re.search(r'\b(rank|pos|name|nat)\b',' '.join(raw[0]),re.I): raw=raw[1:]
         if not raw or raw==[['NC']]: continue
         kinds=[k for k,rx in KINDS if len(label)<60 and re.search(rx,label,re.I)]
@@ -55,17 +57,23 @@ def parse(page):
         if not kind or kind in tables:
             if len(raw)>=20: warn.append(f'ukendt eller gentaget tabel: {label[:50]!r}')
             continue
+        if kind in('points','kom') and sum(bool(r) and r[-1].isdigit() for r in raw)<.6*len(raw): continue      # sprint for sprint midt i teksten
+        said=set(); otl=[]
+        def note(key,m):
+            if key not in said: said.add(key); warn.append(f'{kind}: {m}')
         rows=[]; lead=None; gap=0; team=kind in('teams','ttt'); n=2 if team else 3; paren=0
         shared=kind=='stage' and sum(r[0]==raw[0][0] for r in raw)>3   # holdtidskørsel: holdets placering står ved alle ryttere
         for i,r in enumerate(raw,1):
             c=list(r)
             while len(c)>n and not c[-1]: c.pop()
+            if c[-2:]==['s.','t.']: c[-2:]=['s.t.']
             if len(c)==n and c[0].isdigit() and (g:=re.fullmatch(r"(.+?)\s*(\+ ?[\dh']+(?: \(\d+\))?|s\.t\.)",c[-1])): c[-1:]=[g[1],g[2]]   # hold og tid skrevet sammen
             if len(c)==n+1 and not c[0]: c[0]=str(i)
             if len(c)==n and not c[0].isdigit(): c.insert(0,str(i))
-            if team and len(c)>n+1: c=[c[0],c[1],c[-1]]
+            if len(c)>n+1: c=[*c[:n],next((x for x in c[n:] if re.search(r'\(\d+\)',x)),c[-1])]       # dagens tal + samlet: brug det samlede
+            if len(c)==n+1 and re.fullmatch(r'OOT|OTL|DNF|DNS|DSQ|HD',c[-1],re.I): otl.append(c[1:n]); continue
             if len(c)!=n+1 or not c[0].isdigit(): warn.append(f'{kind}: række {i} sprunget over: {c}'); continue
-            pos=int(c[0]); q=re.search(r'\s*\((\d+)\)$',c[-1]); v=c[-1][:q.start()] if q else c[-1]
+            pos=int(c[0]); q=re.search(r'\s*\((\d+)\)+$',c[-1]); v=c[-1][:q.start()] if q else c[-1]
             if q: pos=int(q[1]); paren+=1
             if kind in('points','kom'):
                 if not v.isdigit(): warn.append(f'{kind}: ulæseligt pointtal {v!r}'); continue
@@ -75,12 +83,15 @@ def parse(page):
                 val=secs(v)
                 if val is None: warn.append(f'{kind}: ulæselig tid {v!r}'); continue
                 if lead is None: lead,val=val,0
-                elif '+' not in v: warn.append(f'{kind}: tid uden + i række {i}: {v!r}')
-                if val<gap and not shared and not q: warn.append(f'{kind}: tid falder i række {i}')
+                elif '+' not in v and v!='0': note('plus',f'tid uden + i række {i}: {v!r}')
+                if val<gap and not shared and not q: note('fald',f'tid falder i række {i}')
                 gap=val
-            if pos!=i and not shared and not q: warn.append(f'{kind}: placering {pos} i række {i}')
+            if pos!=i and not shared and not q: note('pos',f'placering {pos} i række {i}')
             rows.append([pos,*c[1:-1],val])
         if paren: rows.sort(key=lambda r:r[0])     # tallet i parentes er den rigtige placering, også når rækkerne er rodet sammen
+        if lead is not None and rows and (low:=min(r[-1] for r in rows))<0:       # tider regnet fra en anden end den hurtigste
+            lead+=low; rows=[[*r[:-1],r[-1]-low] for r in rows]
+        if otl and kind=='stage': tables['otl']=otl
         if rows:
             tables[kind]={'lead':lead,'rows':rows} if lead is not None else {'rows':rows}
             if both: tables['stage']=json.loads(json.dumps(tables[kind]))

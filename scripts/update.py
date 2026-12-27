@@ -32,6 +32,7 @@ def take(forum,tid,t):
         state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']; return True
     p=f'data/results/{y}/{slug(name)}.json'
     race=load(p,{'name':name,'season':y,'cat':fetch.FORUMS[forum],'stages':{}})
+    otl=tables.pop('otl',None)
     for tb in tables.values():
         for r in tb['rows']:
             if len(r)==4: r[1]=alias['riders'].get(r[1],r[1]); r[2]=alias['teams'].get(r[2],r[2])
@@ -41,7 +42,7 @@ def take(forum,tid,t):
     if old and old['tid']!=tid: warn.append(f'etape {key} findes allerede fra tråd {old["tid"]}')
     race['oneday']=st is None
     if c:=race_class(page): race['class']=c
-    race['stages'][key]={'tid':tid,'posted':posted,'type':stage_type(tables),'tables':tables}
+    race['stages'][key]={'tid':tid,'posted':posted,'type':stage_type(tables),'tables':tables,**({'otl':otl} if otl else {})}
     save(p,race); state['done'].setdefault(str(tid),D.date.today().isoformat())
     if warn: state['problems'][str(tid)]=[t,*warn]
     else: state['problems'].pop(str(tid),None)

@@ -173,7 +173,7 @@ async race(I,id,st,kind){
       points:[['#','p'],['+/–','p'],['Rider'],['Team','hide'],['Points','n'],['Today','n'],PC],youth:[['#','p'],['+/–','p'],['Rider'],['Team','hide'],['Time','n'],PC],teams:[['#','p'],['+/–','p'],['Team'],['Time','n'],PC]};
     const rows=t.rows.map((r,j)=>kind=='stage'?(m.oneday?[r[0],rd(r),tm(r),tv(r,j,r[3]),pp(r)]:[r[0],g.get(r[1])?.[0],g.get(r[1])?gap(g.get(r[1])[3]):'',rd(r),tm(r),tv(r,j,r[3]),pp(r)]):
       kind=='teams'?[r[0],mv(r),tt(r[1]),tv(r,j,r[2]),five(r)]:kind=='points'||kind=='kom'?[r[0],mv(r),rd(r),tm(r),r[3],(d=>d?`<span class="${d>0?'up':'down'}">${d>0?'+':''}${d}</span>`:'')(r[3]-(old.get(r[1])?.[3]||0)),pp(r)]:[r[0],mv(r),rd(r),tm(r),tv(r,j,r[3]),pp(r)]);
-    if(kind=='stage'||kind=='gc')for(const[a,b]of s.dnf||[]){const r=[0,a,b];rows.push(kind=='gc'?['DNF','',rd(r),tm(r),'','']:['DNF','','',rd(r),tm(r),'',''])}
+    if(kind=='stage'||kind=='gc')for(const[a,b]of s.dnf||[]){const r=[0,a,b];rows.push(m.oneday?['DNF',rd(r),tm(r),'','']:kind=='gc'?['DNF','',rd(r),tm(r),'','']:['DNF','','',rd(r),tm(r),'',''])}
     const fin=m.done&&i==S.length-1,wait='MG Points here are the daily bonus for the leaders. The final classification is paid '+(m.done?'on the last stage.':'when the race is finished.');
     const mgp=kind=='stage'?(s.type=='TTT'?'MG Points go to the first five finishers of each team.':'MG Points for the result.'):kind=='teams'?(fin?'MG Points go to the five best placed riders of each team in the GC (riders × points each).':'MG Points for this classification are given after the last stage.'):fin?'MG Points for the final classification.':wait;
     const lead=['gc','points','kom','youth','teams'].filter(k=>s.t[k]);

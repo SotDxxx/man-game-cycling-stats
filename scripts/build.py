@@ -33,10 +33,31 @@ def clean(R):
     y=R['season']; ref=REF.get(y,NONE); seen=C.defaultdict(C.Counter)
     for s in R['stages'].values():            # Control Team er kun fyld i simulationen og må aldrig vises
         for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if 'control-team' not in map(slug,(x for x in r[1:3] if isinstance(x,str)))]
+    first=lambda n:slug(n).split('-')[0]
+    def known(n):                              # 'SEE Turtels', 'JEWA TIROL' og lignende -> holdets rigtige navn
+        if not ref['t'] or slug(n) in ref['t']: return n
+        m=difflib.get_close_matches(slug(n),ref['t'],1,.86) or [k for k in ref['t'] if k.startswith(slug(n)+'-') or slug(n).startswith(k+'-')][:1] or [k for k in difflib.get_close_matches(slug(n),ref['t'],1,.6) if first(k)==first(n)]
+        return ref['t'][m[0]]['name'] if m else n
+    fix={}
+    for s in R['stages'].values():
+        for t in s['tables'].values():
+            for r in t['rows']:
+                j=2 if len(r)==4 else 1
+                if r[j]:
+                    if r[j] not in fix: fix[r[j]]=known(r[j])
+                    r[j]=fix[r[j]]
     for s in R['stages'].values():
         for t in s['tables'].values():
             for r in t['rows']:
                 if len(r)==4 and r[2]: seen[slug(r[1])][r[2]]+=1+5*(slug(r[2]) in ref['t'])
+    for n,s in R['stages'].items():           # holdtidskørsel med volapyk-tider: udregn tiderne fra den samlede stilling
+        T=s['tables']; p=R['stages'].get(str(int(n)-1),{}).get('tables',{}) if n.isdigit() else {}
+        if s['type']!='TTT' or not all(k in T for k in('ttt','stage','gc')) or 'gc' not in p: continue
+        was={slug(r[1]):p['gc']['lead']+r[3] for r in p['gc']['rows']}; now={slug(r[1]):T['gc']['lead']+r[3]-was[slug(r[1])] for r in T['gc']['rows'] if slug(r[1]) in was}
+        bad=sum(k in now and abs(now[k]-T['stage']['lead']-r[3])>30 for r in T['stage']['rows'] for k in[slug(r[1])])
+        if now and bad>.5*len(T['stage']['rows']) and len(now)>=len(T['stage']['rows']):
+            low=min(now.values()); T['stage']={'lead':low,'rows':sorted(([r[0],r[1],r[2],now[slug(r[1])]-low] for r in T['stage']['rows']),key=lambda r:(r[0],r[3]))}
+            notes.append(f"{R['name']} {y} etape {n}: rytternes tider i holdtidskørslen er forkerte på forummet og er udregnet fra den samlede stilling")
     side=C.Counter(slug(r[2]) for s in R['stages'].values() for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[]))
     def team(k,given):
         t=seen[k].most_common(1)[0][0] if seen[k] else given
@@ -80,14 +101,11 @@ for R in map(clean,files):
     def rx(n,t):
         k=slug(n); T=tx(t); riders[k]['name']=INFO[k][1] if k in INFO else n; riders[k]['teams'][str(y)]=[t,tid(t)]
         return ri.setdefault(k,len(ri)),T
-    # Niveau og wildcards. PT: alle PT-hold er med. HC/C1 uden mærke i rapporten: HC har mindst 18 PCT-hold (eller tre fjerdedele).
+    # Kategorien kommer altid fra sæsonens kalender. Står løbet der ikke, gættes der ikke: forummets kategori vises, og der gives ingen point.
     allt={tid(r[2]):ref['t'].get(slug(r[2]),{}).get('div') for _,s in S for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[])}
-    pt={tid(t['name']) for t in ref['t'].values() if t['div']=='PT'}; dv=C.Counter(allt.values()); level=R['cat']
-    if R['cat']=='PT/PTHC' and pt: level='PT' if pt<=set(allt) else 'PTHC'
-    elif R['cat']=='HC/C1' and pt: level=R.get('class') or ('HC' if dv['PCT']>=18 else 'C1')
-    elif R['cat']=='C2HC/C2': level='C2'
+    level=R.get('class') or R['cat']
     if plan: level={'GT':'PT','Monument':'PT','PCT GTM':'HC','CT GTM':'C2'}.get(plan['cls'],plan['cls'])     # kalenderen er facit
-    elif CAL.get(y): notes.append(f"{R['name']} {y} findes ikke i kalenderen; klasse {level} er udledt")
+    elif CAL.get(y): notes.append(f"{R['name']} {y} findes ikke i kalenderen; kategori {level} er forummets")
     cat=plan['cls'] if plan and 'GTM' in plan['cls'] else level
     guest={'PT':('PCT','CT','DEV'),'PTHC':('CT','DEV')}.get(level,())
     wild=[t for t,d in allt.items() if d in guest]
@@ -117,6 +135,9 @@ for R in map(clean,files):
         out=[k for k,j in lastseen.items() if j==i-1 and j<len(here)] if i<len(here) and i else []
         st={'n':n,'tid':s['tid'],'date':when[id(s)],'posted':s['posted'],'type':s['type'],'t':tb}
         if out: st['dnf']=[list(rx(*here[i-1][k])) for k in out]
+        if one:                             # endagsløb: uden for tidsgrænsen
+            for nm,tn in s.get('otl',[]):
+                tn=ref['t'].get(slug(tn),{'name':tn})['name']; st.setdefault('dnf',[]).append(list(rx(nm,tn))); riders[slug(nm)]['res'].append([rid,'day',when[id(s)],'DNF',None,None,tid(tn),s['type']])
         stages.append(st)
         if n=='final': continue
         pay=C.defaultdict(C.Counter)                    # point på denne etape: (rytter, hold) -> point
