@@ -16,8 +16,12 @@ Statistikside for PCM.daily Man-Game. Siden er statisk og kræver hverken login,
 
 - `forums` i `config.json`: hvilke af de tre delfora der hentes fra.
 
-## Sæsondata
-`data/ref/<sæson>.json` rummer ryttere (land, fødselsdato, højde, vægt, hold) og managere. Den laves én gang pr. sæson med `scripts/reference.py` ud fra spillets database og managerlisten.
+## Sæsondata (automatisk)
+`scripts/sources.py` kører to gange i døgnet. Den gennemgår annonce-forummet (70) for tråde med kalender, database, pointskala og managere, og forsiden for forummene med løbsprofiler. En fil hentes igen, hvis den er ændret, og afvises, hvis den ser ufuldstændig ud. Loggen ligger i `data/ref/sources.json`.
+
+Hent en ældre sæson: `python scripts/sources.py --season 2025` (eller feltet `season` under Actions).
+
+En ny sæson begynder af sig selv, når der kommer resultater mere end 30 dage efter Giro di Lombardia.
 
 ## Regler
 - En rytter, der mangler fra en etape og frem, får DNF på de resterende etaper og i det samlede.
@@ -25,7 +29,7 @@ Statistikside for PCM.daily Man-Game. Siden er statisk og kræver hverken login,
 - En pointtabel udelades, hvis de fleste af dens ryttere ikke kørte løbet (fejl i forumindlægget).
 
 - Point: `scripts/points.py` ud fra `data/ref/points-<sæson>.json`. Wildcards får ikke talt point; de vises med gult.
-- Klasse, antal etaper, land og kommende løb: `data/ref/calendar-<sæson>.json`, lavet med `scripts/season_calendar.py` ud fra spillets kalender. Gælder kun den ene sæson. PCT GTM bruger HC-skalaen, og CT GTM bruger C2-skalaen. Uden kalender udledes klassen af holdene.
+- Klasse, antal etaper, land og kommende løb: `data/ref/calendar-<sæson>.json`, Gælder kun den ene sæson. PCT GTM bruger HC-skalaen, og CT GTM bruger C2-skalaen. Uden kalender udledes klassen af holdene.
 
 ## Hent ældre resultater i etaper
 Actions > Opdater resultater > Run workflow, og skriv f.eks. `200` i feltet. Næste kørsel fortsætter, hvor den slap.

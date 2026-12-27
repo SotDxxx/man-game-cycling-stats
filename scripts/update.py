@@ -9,17 +9,25 @@ def save(p,o):
     os.makedirs(os.path.dirname(p) or '.',exist_ok=True)
     json.dump(o,open(p,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 cfg=load('config.json',{}); alias=load('aliases.json',{}); state=load('data/state.json',{'done':{},'cursor':{},'problems':{}})
-def season(tid):
-    s=[y for t,y in cfg['season_starts'] if tid>=t]; return max(s) if s else None
+def season(tid,posted=None):
+    """Sæsonen skifter i den lange pause efter Giro di Lombardia: over 30 dage efter, og med et senere tråd-id."""
+    s=[y for t,y in cfg['season_starts'] if tid>=t]
+    if not s: return None
+    y=max(s); L=load(f'data/results/{y}/giro-di-lombardia.json',None)
+    if posted and L:
+        l=L['stages']['1']
+        if tid>l['tid'] and (D.date.fromisoformat(posted)-D.date.fromisoformat(l['posted'])).days>30:
+            y+=1; cfg['season_starts'].append([tid,y]); json.dump(cfg,open('config.json','w',encoding='utf-8'),ensure_ascii=False,indent=2); print('NY SÆSON',y,'fra tråd',tid)
+    return y
 def wanted(t):
     if re.search(r'rankings? archive|at a glance|^pt rankings',t,re.I): return False
     n,_=title(t); s=slug(alias['races'].get(n,n))
     return not(cfg['only_races'] and s not in cfg['only_races'])
 def take(forum,tid,t):
-    name,st=title(t); name=alias['races'].get(name,name); y=season(tid)
-    if y is None: return False
+    name,st=title(t); name=alias['races'].get(name,name)
+    if season(tid) is None: return False
     state.setdefault('titles',{})[str(tid)]=[forum,t]
-    page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page)
+    page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page); y=season(tid,posted)
     if not {'stage','gc','ttt'}&set(tables):
         state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']; return True
     p=f'data/results/{y}/{slug(name)}.json'
@@ -56,7 +64,7 @@ if __name__=='__main__':
             new=[q for q in L if str(q[0]) not in state['done'] and str(q[0]) not in state['problems']]
             again=[q for q in L if q not in new and recent(q[0])] if not a.backfill else []
             full=True
-            for t,ti in new+again:
+            for t,ti in sorted(new,reverse=bool(a.backfill))+again:     # nyeste sidst, så sæsonskift opdages i rækkefølge
                 if n>=limit: full=False; break
                 n+=bool(take(f,t,ti))
             save('data/state.json',state)

@@ -12,6 +12,7 @@ for p in glob.glob('data/ref/2*.json'):
     r=json.load(open(p,encoding='utf-8')); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
 NONE={'r':{},'t':{}}
 CAL={int(p[-9:-5]):{slug(r['name']):r for r in json.load(open(p,encoding='utf-8'))} for p in glob.glob('data/ref/calendar-*.json')}
+PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data/ref/profiles-*.json')}
 def planned(y,sl):
     """Løbet i sæsonens kalender. Små staveforskelle ('Tour du Romandie') accepteres."""
     c=CAL.get(y,{}); m=sl if sl in c else next(iter(difflib.get_close_matches(sl,c,1,.8)),None); return m,c.get(m)
@@ -183,7 +184,7 @@ for R in map(clean,files):
             t=T['ttt']['rows'][0][1] if 'ttt' in T else T['stage']['rows'][0][2]; return [None,None,t,teams[tid(t)].get('nat')]
         return who(T['stage']['rows'][0]) if 'stage' in T else [None]*4
     log=[[n,s['posted'],*win(s),s['type'],s['tid']] for n,s in S]
-    races.append({'id':rid,'name':R['name'],'season':y,'cat':cat,'nat':plan and plan['nat'],'cal':plan and plan.get('date'),'oneday':one,'done':done,'of':want,'from':(S[0][1] if S else final)['posted'],'to':last['posted'],
+    races.append({'id':rid,'name':R['name'],'season':y,'cat':cat,'nat':plan and plan['nat'],'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':done,'of':want,'from':(S[0][1] if S else final)['posted'],'to':last['posted'],
       'gc':log[0][2:6] if one else head('gc'),'points':head('points'),'kom':head('kom'),'youth':head('youth'),'teams':(lambda t:[t,teams[tid(t)].get('nat')])(fin['teams']['rows'][0][1]) if 'teams' in fin else None,'wild':wild,'scale':(ct if S and S[0][1]['type']=='TTT' else cd) if one else cs,'log':log})
     dump(f'races/{rid}.json',{**races[-1],'riders':[[k,riders[k]['name'],iso(k)] for k in ri],'teamlist':[[k,teams[k]['name'],teams[k].get('nat'),k in wild] for k in ti],'stages':stages})
 
@@ -208,8 +209,9 @@ def stat(r):
 races.sort(key=lambda r:r['log'][-1][-1],reverse=True)
 nxt=[]                                     # de fem næste løb i kalenderen, uanset kategori
 if CAL:
-    y=max(CAL); left=[r for k,r in CAL[y].items() if (y,k) not in USED]
-    nxt=[[r['name'],r['nat'],r['cls'],r.get('date'),r['stages']] for r in sorted(left,key=lambda r:r.get('date') or [99])[:5]]
+    y=max(r['season'] for r in races); left=[]
+    while not left and y in CAL: left=[{**r,'k':k,'y':y} for k,r in CAL[y].items() if (y,k) not in USED]; y+=1     # sæsonen slut: vis den næste
+    nxt=[[r['name'],r['nat'],r['cls'],r.get('date'),r['stages'],r['y'],r['k'],PROF.get(r['y'],{}).get(r['k'],{}).get('n',0)] for r in sorted(left,key=lambda r:r.get('date') or [99])[:5]]
 dump('index.json',{'next':nxt,'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'races':races,
  'riders':sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat')] for k,r in riders.items()],key=lambda x:x[1]),
  'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc']] for k,t in teams.items()],key=lambda x:x[1].lower())})
