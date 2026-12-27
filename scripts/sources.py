@@ -182,8 +182,13 @@ def profiles(y,recheck=()):
             if not U or k in P and P[k]['src']==U: continue
             i=0
             try:
+                ims=[]
                 for u in U:
-                    time.sleep(1); r=subprocess.run(['curl','-sSL','-f','-m','60',u.replace(' ','%20')],capture_output=True); im=Image.open(io.BytesIO(r.stdout)).convert('RGB'); w,h=im.size; c=max(1,round(h/(w*.3165)))
+                    time.sleep(1); r=subprocess.run(['curl','-sSL','-f','-m','60',u.replace(' ','%20')],capture_output=True); ims.append(Image.open(io.BytesIO(r.stdout)).convert('RGB'))
+                want=cal[k]['stages'] or 1; cut=[max(1,round(im.size[1]/(im.size[0]*.3165))) for im in ims]
+                if sum(cut)!=want and len(ims)<want and max(im.size[1]/im.size[0] for im in ims)>.4: H0=sum(im.size[1]/im.size[0] for im in ims); cut=[max(1,round(want*im.size[1]/im.size[0]/H0)) for im in ims]      # ældre billeder har smallere striber
+                for im,c in zip(ims,cut):
+                    w,h=im.size
                     for j in range(c):
                         i+=1; os.makedirs(f'site/profiles/{y}',exist_ok=True); im.crop((0,round(j*h/c),w,round((j+1)*h/c))).save(f'site/profiles/{y}/{k}-{i}.webp',quality=72,method=6)
             except Exception as e: log('FEJL profil',y,n,repr(e)[:120]); continue
