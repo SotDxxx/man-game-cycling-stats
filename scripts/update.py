@@ -1,7 +1,7 @@
 """Finder nye resultattråde og gemmer dem i data/results/<sæson>/<løb>.json.
   python scripts/update.py                   daglig kørsel: forsiden af de tre delfora
   python scripts/update.py --backfill 60     hent højst 60 ældre tråde og fortsæt, hvor sidste kørsel slap"""
-import argparse,datetime as D,glob,json,os,re,sys
+import argparse,datetime as D,difflib,glob,json,os,re,sys
 sys.path.insert(0,os.path.dirname(__file__))
 import fetch; from parse import parse,title,slug,stage_type,race_class
 def load(p,d): return json.load(open(p,encoding='utf-8')) if os.path.exists(p) else d
@@ -23,6 +23,13 @@ def wanted(t):
     if re.search(r'rankings? archive|at a glance|^pt rankings',t,re.I): return False
     n,_=title(t); s=slug(alias['races'].get(n,n))
     return not(cfg['only_races'] and s not in cfg['only_races'])
+NAMES=load('data/ref/race-names.json',{})
+def canon(name,y):
+    """Løbets navn efter sæsonens kalender, så stavefejl i trådtitler ikke giver to løb."""
+    c={slug(r['name']):r['name'] for r in load(f'data/ref/calendar-{y}.json',[])}; s=slug(name)
+    if not c or s in c or s in NAMES.values(): return name
+    line=lambda k:NAMES.get(k,k); L=[k for k in c if line(k)==line(s)] or [k for k in c if sorted(k.replace('-of-','-').split('-'))==sorted(s.replace('-of-','-').split('-'))] or difflib.get_close_matches(s,c,1,.8) or [k for k in c if len(s)>8 and k.startswith(s)]
+    return c[L[0]] if L else name
 def take(forum,tid,t):
     name,st=title(t); name=alias['races'].get(name,name)
     if season(tid) is None: return False
@@ -30,7 +37,7 @@ def take(forum,tid,t):
     page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page); y=season(tid,posted)
     if not {'stage','gc','ttt'}&set(tables):
         state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']; return True
-    p=f'data/results/{y}/{slug(name)}.json'
+    name=canon(name,y); p=f'data/results/{y}/{slug(name)}.json'
     race=load(p,{'name':name,'season':y,'cat':fetch.FORUMS[forum],'stages':{}})
     otl=tables.pop('otl',None)
     if st is None: tables={k:t for k,t in tables.items() if k in('stage','gc','ttt')}      # endagsløb har ingen trøjer; andre tabeller er ranglister
@@ -38,9 +45,11 @@ def take(forum,tid,t):
         for r in tb['rows']:
             if len(r)==4: r[1]=alias['riders'].get(r[1],r[1]); r[2]=alias['teams'].get(r[2],r[2])
             else: r[1]=alias['teams'].get(r[1],r[1])
+    if st=='final': tables.pop('stage',None)
     if 'gc' in tables and not {'stage','ttt'}&set(tables) and st in(None,0,1):      # én fælles tabel: første etape er også den samlede stilling
         tables['stage']=json.loads(json.dumps(tables['gc']))
-    if st is None: tables.pop('gc',None)
+    if st is None and 'gc' in tables and 'stage' in tables and (not tables['gc'].get('lead') or tables['gc']['lead']<=(tables['stage'].get('lead') or 0) or len(tables['gc']['rows'])<.9*len(tables['stage']['rows'])): del tables['gc']
+    if st is None and 'gc' in tables: tables['stage']=tables.pop('gc')                # f.eks. en enkeltstart over to dage: det samlede resultat tæller
     key='1' if st is None else str(st)
     old=race['stages'].get(key)
     if old and old['tid']!=tid: warn.append(f'etape {key} findes allerede fra tråd {old["tid"]}')

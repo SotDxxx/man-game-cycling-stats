@@ -22,7 +22,7 @@ for y,c in CAL.items():
 PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data/ref/profiles-*.json')}
 def planned(y,sl):
     """Løbet i sæsonens kalender. Små staveforskelle ('Tour du Romandie') accepteres."""
-    c=CAL.get(y,{}); m=sl if sl in c else next(iter(difflib.get_close_matches(sl,c,1,.8)),None); return m,c.get(m)
+    c=CAL.get(y,{}); m=sl if sl in c else next((k for k in c if line(k)==line(sl)),None) or next(iter(difflib.get_close_matches(sl,c,1,.8)),None); return m,c.get(m)
 INFO={}                                   # nyeste oplysninger om hver rytter
 for y in sorted(REF):
     for k,x in REF[y]['r'].items(): INFO[k]=x
@@ -60,7 +60,7 @@ def clean(R):
     """Ret holdnavne pr. rytter, og fjern tabeller som tydeligvis hører til et andet løb."""
     y=R['season']; ref=REF.get(y,NONE); seen=C.defaultdict(C.Counter)
     for s in R['stages'].values():            # Control Team er kun fyld i simulationen og må aldrig vises
-        for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if 'control-team' not in map(slug,(x for x in r[1:3] if isinstance(x,str)))]
+        for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if not any(re.fullmatch(r'(ct-|pct-|pt-)?control(-team)?',slug(x)) for x in r[1:3] if isinstance(x,str))]
     first=lambda n:slug(n).split('-')[0]
     def known(n):                              # 'SEE Turtels', 'JEWA TIROL' og lignende -> holdets rigtige navn
         if not ref['t'] or slug(n) in ref['t']: return n
@@ -89,10 +89,11 @@ def clean(R):
     side=C.Counter(slug(r[2]) for s in R['stages'].values() for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[]))
     def team(k,given):
         t=seen[k].most_common(1)[0][0] if seen[k] else given
-        if ref['t'] and slug(t) not in ref['t'] and side[slug(t)]<3 and k in ref['r'] and slug(ref['r'][k][2] or '') in ref['t']: t=ref['r'][k][2]
+        if ref['t'] and slug(t) not in ref['t'] and k in ref['r'] and slug(ref['r'][k][2] or '') in ref['t']: t=ref['r'][k][2]
         return ref['t'].get(slug(t),{'name':t})['name']
+    base={slug(r[1]) for s in R['stages'].values() for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[])}
     for n,s in R['stages'].items():
-        T=s['tables']; base={slug(r[1]) for k in('stage','gc') for r in T.get(k,{}).get('rows',[])}
+        T=s['tables']
         for k in('points','kom','youth'):
             if k in T and base:
                 miss=[r[1] for r in T[k]['rows'] if slug(r[1]) not in base]
@@ -106,6 +107,15 @@ def clean(R):
 
 for R in map(clean,files):
     audit(R); y=R['season']; ref=REF.get(y,NONE); sl=slug(R['name']); rid=f'{y}-{sl}'
+    for n,s in R['stages'].items():           # etaperesultatet er en kopi af den samlede stilling
+        T=s['tables']
+        if n.isdigit() and int(n)>1 and 'stage' in T and 'gc' in T and T['stage']==T['gc']:
+            p=R['stages'].get(str(int(n)-1),{'tables':{}})['tables'].get('gc'); was={r[1]:p['lead']+r[3] for r in p['rows']} if p else {}
+            L=sorted(((T['gc']['lead']+r[3]-was[r[1]],i,r) for i,r in enumerate(T['gc']['rows']) if r[1] in was),key=lambda x:x[:2]); del T['stage']
+            if len(L)>20 and L[1][0]-L[0][0]>12:       # klar vinder: etapen kan regnes ud af den samlede stilling
+                T['stage']={'lead':L[0][0],'rows':[[i,r[1],r[2],d-L[0][0]] for i,(d,_,r) in enumerate(L,1)]}
+                public(R,n,'Wrong table','The stage result in the post is a copy of the general classification. The result shown here is worked out from the overall times before and after the stage, so gaps can be off by a few bonus seconds.')
+            else: public(R,n,'Wrong table','The stage result in the post is a copy of the general classification. The real stage result is unknown, so no stage points are given.')
     for n,s in R['stages'].items():           # holdtidskørsel, hvor opslaget kun har en rytterliste: holdets tid er den femte rytters
         T=s['tables']
         if not(s['type']=='TTT' or 'ttt' in sl.split('-') and n=='1') or 'ttt' in T or 'stage' not in T: continue

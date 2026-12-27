@@ -94,7 +94,7 @@ def managers(x,db=()):
         while len(n)>2 and re.fullmatch(r'[A-Z]{3}',n[-1]) and slug(n[-2]) in known: n.pop()          # landekode i stedet for flag
         if len(n)<2 or not div or n[0].lower().startswith('manager'): continue
         f=[a.lower() for a in re.findall(r'flags/(\w+)\.(?:png|gif)',m[1])]; yr=next((int(v) for v in c[::-1] if re.fullmatch(r'20[012]\d',v)),None)
-        T.append({'name':n[-1],'div':div,'managers':n[:-1] if div=='DEV' else [n[-2]],'nat':f,'since':yr})
+        n[-1]=re.sub(r'\s*\(HQ\)$','',n[-1]); T.append({'name':n[-1],'div':div,'managers':n[:-1] if div=='DEV' else [n[-2]],'nat':f,'since':yr})
     return list({slug(t['name']):t for t in T if slug(t['name'])}.values())
 def calendar(b):
     X=sheets(b); A=next(iter(X.values())); R={}

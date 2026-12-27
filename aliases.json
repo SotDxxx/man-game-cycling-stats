@@ -1,6 +1,9 @@
 {
  "_": "Ret navne her: variant -> korrekt navn",
- "riders": {},
+ "riders": {
+  "Sebastian SchÜnberger": "Sebastian Schönberger",
+  "Mattia Cattano": "Mattia Cattaneo"
+ },
  "teams": {},
  "races": {
   "Tour De San Luis": "Tour of San Luis",
@@ -16,6 +19,18 @@
    "tour-of-america": "HC"
   },
   "2024": {
+   "tour-of-america": "HC"
+  },
+  "2020": {
+   "tour-of-america": "HC"
+  },
+  "2021": {
+   "tour-of-america": "HC"
+  },
+  "2022": {
+   "tour-of-america": "HC"
+  },
+  "2023": {
    "tour-of-america": "HC"
   }
  },
