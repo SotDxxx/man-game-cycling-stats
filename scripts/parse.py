@@ -1,6 +1,6 @@
 """Tolker en resultattråd til tal. Ingen AI: kun faste regler, og alt tvivlsomt giver en advarsel."""
 import collections as C,html,json,re,unicodedata
-KINDS=[('youth',r'young|youth|u25|u23'),('points',r'point|sprint'),('kom',r'mountain|kom|climb'),
+KINDS=[('youth',r'young|youth|u25|u23'),('points',r'point|sprint|^p\b\W*$'),('kom',r'mountain|kom|climb'),
        ('teams',r'team'),('gc',r'\bgc\b|general|overall|final (result|standing)'),('stage',r'stage|result|race|finish order')]
 TABLE=re.compile(r"<table style='width:100%;'>(.*?)</table>",re.S)
 def text(s): return re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',s))).strip()
@@ -13,6 +13,7 @@ def title(t):
     t=re.sub(r'\s+',' ',t.replace('’',"'").replace('`',"'")).strip()
     t=re.sub(r'\s*-\s*(finished|done|results?)$','',t,flags=re.I)
     if m:=re.match(r'(.+?)[\s:,–-]+(?:stage|etape) ?(\d+)\b',t,re.I): return m[1].strip(),int(m[2])
+    if m:=re.match(r'(.+?)\s+-\s+S(\d+)$',t): return m[1].strip(),int(m[2])
     if m:=re.match(r'(.+?)[\s:,–-]+prologue\b',t,re.I): return m[1].strip(),0
     if m:=re.match(r'(.+?)[\s:,–-]+final (?:result|standing|gc)s?\b',t,re.I): return m[1].strip(),'final'
     return t,None
@@ -29,31 +30,55 @@ def unmangle(s):
     try: return s.encode('gb18030').decode('utf-8')
     except UnicodeError: return s
 SKIP=re.compile(r'favou?rite|breakdown|^\W*$',re.I)
-def parse(page):
-    """-> (posted, tables, warnings). Tid: rækker er [pos, rytter, hold, sekunder efter]; point: [pos, rytter, hold, point].
-    Holdlister ('teams' og holdtidskørsel 'ttt') er [pos, hold, sekunder efter]."""
-    warn=[]; tables={}
-    start=page.find('forum_breadcrumbs'); body=page[start:]
-    # '#1' er det første rigtige indlæg; over det kan der ligge en reklame-bot med dags dato.
-    m=re.search(r'#1 Posted on (\d\d)-(\d\d)-(\d{4})',text(body[:60000]))
-    if not m: warn.append('ingen dato fundet')
-    posted=f'{m[3]}-{m[2]}-{m[1]}' if m else None
+def blocks(body):
+    """Alle tabeller med overskriften lige over. En tabel, der aldrig blev lukket i opslaget, deles ved den næste overskrift."""
     for m in TABLE.finditer(body):
         pre=body[max(0,m.start()-400):m.start()]; pre=pre[pre.find('>')+1:] if pre.find('<')>pre.find('>') or '<' not in pre else pre
         lines=[l for l in (text(x) for x in re.split(r'<br ?/?>|</?div[^>]*>|</?table[^>]*>|</?tr>|</?td>',pre)) if l]
         label=lines[-1].rstrip(': ') if lines else ''
         raw=[[unmangle(text(x)) for x in re.findall(r'<td[^>]*>(.*?)</td>',r,re.S)] for r in re.findall(r'<tr>(.*?)</tr>',m[1],re.S)]
+        while cut:=next((i for i,r in enumerate(raw) if i and len(r)==1 and r[0].startswith('[table')),0):
+            yield label,[r for r in raw[:cut] if len(r)>1]
+            label=raw[cut+1][0].rstrip(': ') if len(raw)>cut+1 and len(raw[cut+1])==1 else ''; raw=raw[cut+1:]
+            while raw and len(raw[0])==1: raw=raw[1:]
+        yield label,raw
+def grouped(raw):
+    """Holdtidskørsel, hvor holdet står alene på en linje over sine ryttere -> almindelige rytterrækker."""
+    if sum(len(r)==3 and not r[2] and r[0].isdigit() for r in raw)<5 or raw[0][-1]: return raw
+    out=[]; now=None
+    for r in raw:
+        if len(r)==3 and r[0].isdigit() and not r[2]: now=r
+        elif len(r)==3 and now: out.append([now[0],r[1],now[1],r[2]])
+    return out
+def parse(page):
+    """-> (posted, tables, warnings). Tid: rækker er [pos, rytter, hold, sekunder efter]; point: [pos, rytter, hold, point].
+    Holdlister ('teams' og holdtidskørsel 'ttt') er [pos, hold, sekunder efter]."""
+    warn=[]; tables={}; shared_gc=False
+    start=page.find('forum_breadcrumbs'); body=page[start:]
+    # '#1' er det første rigtige indlæg; over det kan der ligge en reklame-bot med dags dato.
+    m=re.search(r'#1 Posted on (\d\d)-(\d\d)-(\d{4})',text(body[:60000]))
+    if not m: warn.append('ingen dato fundet')
+    posted=f'{m[3]}-{m[2]}-{m[1]}' if m else None
+    B=list(blocks(body)); full=any(len(r)>=40 and any(len(q)==4 and re.search("['h]",q[3]) for q in r[:3]) for _,r in B)
+    for label,raw in B:
         while raw and len(raw[0])==1 and raw[0]!=['NC']: raw=raw[1:]
-        if raw and raw[0] and not raw[0][0].isdigit() and re.search(r'\b(rank|pos|name|nat)\b',' '.join(raw[0]),re.I): raw=raw[1:]
+        while raw and (not any(raw[0]) or not raw[0][0].isdigit() and re.search(r'\b(rank|pos|name|nat)\b',' '.join(raw[0]),re.I)): raw=raw[1:]
+        raw=[[re.sub(r'^\((\d+)\)$',r'\1',r[0]),*r[1:]] if r else r for r in raw]; raw=grouped(raw) if raw else raw
         if not raw or raw==[['NC']]: continue
         kinds=[k for k,rx in KINDS if len(label)<60 and re.search(rx,label,re.I)]
         kind=kinds[0] if kinds else None
         both=kind=='gc' and 'stage' in kinds and re.search('&|and',label)
         big=len(raw)>=40 and len(raw[0])==4 and raw[0][0].isdigit() and secs(raw[0][3])
+        if not kind and 'teams' not in tables and 15<=len(raw)<=40 and all(re.search(r'\(\d+\)$',r[-1]) and len(r)==3 for r in raw): kind='teams'
+        timeless=not tables and len(raw)>=20 and all(len(r)==3 and r[0].isdigit() and secs(r[2]) is None and not re.match('s.?t',r[2]) for r in raw)     # placeringer uden tider
+        if timeless: tables['stage']={'rows':[[int(r[0]),r[1],r[2],None] for r in raw]}; warn.append('stage: ingen tider i opslaget'); continue
         if SKIP.search(label) and not(big and not label): continue
+        if big and kind in('points','kom') and re.search("['h]",raw[0][3]): kind=None                          # tider kan ikke være point; ordet 'sprint' stod bare i teksten
         if not kind and big and 'stage' not in tables: kind='stage'
         width=C.Counter(len([x for x in r if x]) for r in raw).most_common(1)[0][0]
         if kind=='stage' and width==3 and raw[0][0].isdigit(): kind='ttt'
+        if kind in('stage','gc') and full and len(raw)<30 and width==4: continue            # lille tabel i teksten, f.eks. et gammelt resultat
+        if kind=='gc' and kind in tables and shared_gc: del tables['gc']; shared_gc=False     # 'Stage and GC' efterfulgt af en rigtig GC
         if not kind or kind in tables:
             if len(raw)>=20: warn.append(f'ukendt eller gentaget tabel: {label[:50]!r}')
             continue
@@ -69,8 +94,8 @@ def parse(page):
             if c[-2:]==['s.','t.']: c[-2:]=['s.t.']
             if len(c)==n and c[0].isdigit() and (g:=re.fullmatch(r"(.+?)\s*(\+ ?[\dh']+(?: \(\d+\))?|s\.t\.)",c[-1])): c[-1:]=[g[1],g[2]]   # hold og tid skrevet sammen
             if len(c)==n+1 and not c[0]: c[0]=str(i)
-            if len(c)==n and not c[0].isdigit(): c.insert(0,str(i))
-            if len(c)>n+1: c=[*c[:n],next((x for x in c[n:] if re.search(r'\(\d+\)',x)),c[-1])]       # dagens tal + samlet: brug det samlede
+            if len(c)==n and not c[0].isdigit() or team and len(c)>n and not c[0].isdigit() and re.search(r'\(\d+\)$',c[-1]): c.insert(0,str(i))
+            if len(c)>n+1: c=[*c[:n],next((x for x in c[n:] if re.search(r'\(\d+\)',x)),c[n] if kind not in('points','kom') and re.fullmatch(r'[-+]?\d*',c[-1]) and re.search(r"[+'h]|s.?t",c[n]) else c[-1])]       # dagens tal + samlet: brug det samlede
             if len(c)==n+1 and re.fullmatch(r'OOT|OTL|DNF|DNS|DSQ|HD',c[-1],re.I): otl.append(c[1:n]); continue
             if len(c)!=n+1 or not c[0].isdigit(): warn.append(f'{kind}: række {i} sprunget over: {c}'); continue
             pos=int(c[0]); q=re.search(r'\s*\((\d+)\)+$',c[-1]); v=c[-1][:q.start()] if q else c[-1]
@@ -80,9 +105,10 @@ def parse(page):
                 val=int(v)
             elif re.fullmatch(r's\.?t\.?',v,re.I): val=gap
             else:
-                val=secs(v)
+                val=secs(v.replace('`',''))
                 if val is None: warn.append(f'{kind}: ulæselig tid {v!r}'); continue
                 if lead is None: lead,val=val,0
+                elif val>=lead>3600 and (team or '+' not in v): val-=lead                          # fuld tid i stedet for afstand
                 elif '+' not in v and v!='0': note('plus',f'tid uden + i række {i}: {v!r}')
                 if val<gap and not shared and not q: note('fald',f'tid falder i række {i}')
                 gap=val
@@ -94,12 +120,14 @@ def parse(page):
         if otl and kind=='stage': tables['otl']=otl
         if rows:
             tables[kind]={'lead':lead,'rows':rows} if lead is not None else {'rows':rows}
+            shared_gc|=bool(both)
             if both: tables['stage']=json.loads(json.dumps(tables[kind]))
     return posted,tables,warn
 def stage_type(tb):
     """Holdtidskørsel kendes på holdlisten; enkeltstart gættes ud fra kort vindertid og få i samme tid."""
     st=tb.get('stage')
     if 'ttt' in tb or st and sum(r[0]==1 for r in st['rows'])>3: return 'TTT'
+    if st and len(st['rows'])>=20 and len({r[2] for r in st['rows'][:5]})==1 and st['rows'][4][3] is not None and st['rows'][4][3]<=5: return 'TTT'      # samme hold på de fem første pladser
     if not st or not st.get('lead'): return None
     r=[x[3] for x in st['rows']]; same=sum(a==b for a,b in zip(r,r[1:]))/max(1,len(r)-1)
     if st['lead']<80*60 and same<.5: return 'ITT'

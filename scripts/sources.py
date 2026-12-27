@@ -91,6 +91,7 @@ def managers(x,db=()):
             if k is None or not c[k-1]: continue
             fl=[k+1]
         n=[t for t in c[:fl[0]] if t]
+        while len(n)>2 and re.fullmatch(r'[A-Z]{3}',n[-1]) and slug(n[-2]) in known: n.pop()          # landekode i stedet for flag
         if len(n)<2 or not div or n[0].lower().startswith('manager'): continue
         f=[a.lower() for a in re.findall(r'flags/(\w+)\.(?:png|gif)',m[1])]; yr=next((int(v) for v in c[::-1] if re.fullmatch(r'20[012]\d',v)),None)
         T.append({'name':n[-1],'div':div,'managers':n[:-1] if div=='DEV' else [n[-2]],'nat':f,'since':yr})

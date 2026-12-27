@@ -33,10 +33,14 @@ def take(forum,tid,t):
     p=f'data/results/{y}/{slug(name)}.json'
     race=load(p,{'name':name,'season':y,'cat':fetch.FORUMS[forum],'stages':{}})
     otl=tables.pop('otl',None)
+    if st is None: tables={k:t for k,t in tables.items() if k in('stage','gc','ttt')}      # endagsløb har ingen trøjer; andre tabeller er ranglister
     for tb in tables.values():
         for r in tb['rows']:
             if len(r)==4: r[1]=alias['riders'].get(r[1],r[1]); r[2]=alias['teams'].get(r[2],r[2])
             else: r[1]=alias['teams'].get(r[1],r[1])
+    if 'gc' in tables and not {'stage','ttt'}&set(tables) and st in(None,0,1):      # én fælles tabel: første etape er også den samlede stilling
+        tables['stage']=json.loads(json.dumps(tables['gc']))
+    if st is None: tables.pop('gc',None)
     key='1' if st is None else str(st)
     old=race['stages'].get(key)
     if old and old['tid']!=tid: warn.append(f'etape {key} findes allerede fra tråd {old["tid"]}')

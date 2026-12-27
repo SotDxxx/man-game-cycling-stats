@@ -13,6 +13,7 @@ for p in glob.glob('data/ref/2*.json'):
 NONE={'r':{},'t':{}}
 SER=json.load(open('data/ref/race-names.json')); line=lambda k:SER.get(k,k)      # samme løb under et andet navn i en anden sæson
 CAL={int(p[-9:-5]):{slug(r['name']):r for r in json.load(open(p,encoding='utf-8'))} for p in glob.glob('data/ref/calendar-*.json')}
+TTN=int(os.environ.get('TTN','5'))
 PUBLIC=[]                                  # 'Data notes' på siden: fejl i forummets egne opslag, og hvad siden gør ved dem
 for y,c in CAL.items():
     for k,r in c.items(): r['nat']=alias['flags'].get(k,r['nat'])
@@ -33,6 +34,9 @@ KN={'points':'points','kom':'mountains','youth':'youth','teams':'team'}
 def audit(R):
     """Samlet tid skal være forrige samlede tid + etapetid - bonus, og de samme ryttere skal stå i begge lister."""
     S=sorted((int(k),v['tables']) for k,v in R['stages'].items() if k.isdigit()); prev=None
+    for n,T in S:
+        if 'stage' in T and all(r[3] is None for r in T['stage']['rows']):
+            short=len(T['stage']['rows'])<60; public(R,n,'Times',f"The post has no times{', and only the first '+str(len(T['stage']['rows']))+' riders are listed' if short else ''}.")
     if R.get('oneday') or not S: return
     many=lambda L:f"{len(L)} riders" if len(L)>3 else ', '.join(sorted(L))
     for n,T in S:
@@ -102,10 +106,14 @@ def clean(R):
 
 for R in map(clean,files):
     audit(R); y=R['season']; ref=REF.get(y,NONE); sl=slug(R['name']); rid=f'{y}-{sl}'
-    if 'ttt' in sl.split('-') and 'ttt' not in R['stages'].get('1',{'tables':{'ttt':0}})['tables']:   # kun rytterliste: holdets tid er første rytters
-        s=R['stages']['1']; first={}
-        for r in s['tables']['stage']['rows']: first.setdefault(r[2],r[3])
-        s['type']='TTT'; s['tables']['ttt']={'lead':s['tables']['stage']['lead'],'rows':[[i,t,g] for i,(t,g) in enumerate(first.items(),1)]}
+    for n,s in R['stages'].items():           # holdtidskørsel, hvor opslaget kun har en rytterliste: holdets tid er den femte rytters
+        T=s['tables']
+        if not(s['type']=='TTT' or 'ttt' in sl.split('-') and n=='1') or 'ttt' in T or 'stage' not in T: continue
+        s['type']='TTT'; by={}
+        for r in T['stage']['rows']: by.setdefault(r[2],[]).append(r[3])
+        if len({r[0] for r in T['stage']['rows']})<=len(by): continue                  # rækkerne har allerede holdets placering
+        L=sorted((sorted(g)[min(TTN,len(g))-1],i,t) for i,(t,g) in enumerate(by.items())); low=L[0][0]
+        T['ttt']={'lead':T['stage']['lead']+low,'rows':[[i,t,g-low] for i,(g,_,t) in enumerate(L,1)]}
     S=sorted((int(k),v) for k,v in R['stages'].items() if k.isdigit()); final=R['stages'].get('final')
     if not S and not final: continue
     last=S[-1][1] if S else final

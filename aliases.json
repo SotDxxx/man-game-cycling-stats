@@ -2,10 +2,23 @@
  "_": "Ret navne her: variant -> korrekt navn",
  "riders": {},
  "teams": {},
- "races": {},
+ "races": {
+  "Tour De San Luis": "Tour of San Luis",
+  "Copenhagen-Malmo TTT": "Copenhagen - Malmö TTT",
+  "Copenhage-Malmo TTT": "Copenhagen - Malmö TTT",
+  "Copenhaguen - Malmö TTT": "Copenhagen - Malmö TTT",
+  "Tour De Suisse": "Tour de Suisse"
+ },
  "classes": {},
  "_classes": "Tving en løbsklasse, f.eks. \"Tour of Norway\": \"HC\"",
- "season_classes": {"2025": {"tour-of-america": "HC"}},
+ "season_classes": {
+  "2025": {
+   "tour-of-america": "HC"
+  },
+  "2024": {
+   "tour-of-america": "HC"
+  }
+ },
  "_season_classes": "Klasse i en bestemt sæson, når den aftalte klasse er en anden end kalenderens",
  "flags": {
   "tour-of-the-middle-east": "ae",
