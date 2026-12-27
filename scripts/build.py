@@ -278,7 +278,15 @@ for k,t in sorted(teams.items(),key=lambda q:-q[1]['season']):
     old=[(q['season'],slug(q['name'])==slug(t['name']),len(m&set(q.get('managers') or [])),j) for j,q in teams.items() if q['season']==t['season']-1 and j not in taken and (q.get('div')=='DEV')==dev and (m&set(q.get('managers') or []) or not(m and q.get('managers')) and slug(q['name'])==slug(t['name']))]
     if old: j=max(old)[3]; taken.add(j); LINE[j]=LINE[k]
 feed=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])[:10]
-RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat')] for k,r in riders.items()],key=lambda x:x[1])
+# Hvor rytteren er nu, efter den nyeste database: hold, 'Free agent', eller 'Retired' (ikke i databasen, eller 37 år og uden kontrakt).
+NY=max(REF); today=D.date.today(); tkey=lambda n:slug(n) if slug(n) in REF[NY]['t'] else next((k for k in REF[NY]['t'] if slug(n) in k or k in slug(n)),None) or next(iter(difflib.get_close_matches(slug(n),REF[NY]['t'],1,.8)),None)
+def status(k):
+    x=REF[NY]['r'].get(k)
+    if not x: return ['Retired',None]
+    if not x[2] or slug(x[2])=='free-agent':
+        b=D.date.fromisoformat(x[4]) if x[4] else today; return ['Retired' if today.year-b.year-((today.month,today.day)<(b.month,b.day))>=37 else 'Free agent',None]
+    t=tkey(x[2]); n=REF[NY]['t'][t]['name'] if t else x[2]; i=f'{slug(n)}-{NY}'; return [n,i if i in teams else None]
+RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k)] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
 for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
 dump('notes.json',PUBLIC)
