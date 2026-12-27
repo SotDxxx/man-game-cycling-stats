@@ -263,11 +263,11 @@ def stat(r):
 races.sort(key=lambda r:r['log'][-1][-1] if r['log'] else 0,reverse=True)
 # index.json er lille og hentes altid; ryttere.json (stor) kun når en side skal bruge den.
 cal={y:[[r['name'],r['nat'],r['cls'],r.get('date'),r['stages'],k,PROF.get(y,{}).get(k,{}).get('n',0),CALID.get((y,k)),line(k)] for k,r in sorted(c.items(),key=lambda q:q[1].get('date') or [99])] for y,c in CAL.items() if y>=max(r['season'] for r in races) or any(r['season']==y for r in races)}
-# Et holds historik følger manageren: hvert hold kobles til højst ét hold i en tidligere sæson. Udviklingshold og andre hold holdes adskilt.
+# Et holds historik følger manageren: hvert hold kobles til højst ét hold i sæsonen lige før. Holder en manager pause og vender tilbage, er det et nyt hold. Udviklingshold og andre hold holdes adskilt.
 LINE={}; taken=set()
 for k,t in sorted(teams.items(),key=lambda q:-q[1]['season']):
     LINE.setdefault(k,k); m=set(t.get('managers') or []); dev=t.get('div')=='DEV'
-    old=[(q['season'],slug(q['name'])==slug(t['name']),len(m&set(q.get('managers') or [])),j) for j,q in teams.items() if q['season']<t['season'] and j not in taken and (q.get('div')=='DEV')==dev and (m&set(q.get('managers') or []) or not(m and q.get('managers')) and slug(q['name'])==slug(t['name']))]
+    old=[(q['season'],slug(q['name'])==slug(t['name']),len(m&set(q.get('managers') or [])),j) for j,q in teams.items() if q['season']==t['season']-1 and j not in taken and (q.get('div')=='DEV')==dev and (m&set(q.get('managers') or []) or not(m and q.get('managers')) and slug(q['name'])==slug(t['name']))]
     if old: j=max(old)[3]; taken.add(j); LINE[j]=LINE[k]
 feed=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])[:10]
 RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat')] for k,r in riders.items()],key=lambda x:x[1])
