@@ -4,5 +4,13 @@
  "teams": {},
  "races": {},
  "classes": {},
- "_classes": "Tving en løbsklasse, f.eks. \"Tour of Norway\": \"HC\""
+ "_classes": "Tving en løbsklasse, f.eks. \"Tour of Norway\": \"HC\"",
+ "flags": {
+  "tour-of-the-middle-east": "ae",
+  "balkans-international": "hr",
+  "tour-of-northern-europe": "be",
+  "baltic-chain-tour": "ee",
+  "benelux-challenge": "nl"
+ },
+ "_flags": "Løb gennem flere lande: det land, hvor flest etaper køres eller starter"
 }
