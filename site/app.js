@@ -11,7 +11,7 @@ let FL={};
 const F=c=>{const f=FL[c];return f?`<i class="f" role="img" aria-label="${esc(f[1])}" title="${esc(f[1])}" style="background-position:-${f[0]%16*20}px -${(f[0]/16|0)*15}px"></i>`:''};
 const day=d=>{const[y,m,a]=d.split('-');return`${+a} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m-1]} ${y}`};
 const R=(k,n,c)=>F(c)+`<a href="#rider--${esc(k)}">${esc(n)}</a>`,T=(k,n,c,w)=>F(c)+`<a href="#team--${esc(k)}">${esc(n)}</a>`+(w?WC:'');
-const WC=' <span class="wc" title="Wildcard: takes part outside its own division">WC</span>';
+const TIP='data-tip="Wildcard: Points not calculated in rankings"',WC=` <span class="wc" ${TIP}>WC</span>`;
 const tk=(t,y)=>slug(t).replace(/^-|-$/g,'')+'-'+y;
 const Y0=['#fff','#7d8a88'],TM=['#9aa7b0','#5c6870'],JERSEY={ // [farve, kant, prikker]
   tour:{gc:['#ffd900','#a88a00'],points:['#1fa34a','#126a2f'],kom:['#fff','#b5423b','#e0251b'],youth:Y0,teams:TM},
@@ -19,13 +19,13 @@ const Y0=['#fff','#7d8a88'],TM=['#9aa7b0','#5c6870'],JERSEY={ // [farve, kant, p
   vuelta:{gc:['#d81e27','#8f0f16'],points:['#1fa34a','#126a2f'],kom:['#fff','#3a63a8','#1f5fc4'],youth:Y0,teams:TM}};
 const NAME={stage:'Stage',gc:'GC',points:'Points',kom:'KOM',youth:'Youth',teams:'Teams'},LONG={gc:'General classification',points:'Points classification',kom:'Mountains classification',youth:'Youth classification',teams:'Team classification'};
 const J=(k,id='')=>{const c=JERSEY[/giro-d-italia/.test(id)?'giro':/vuelta-a-espana/.test(id)?'vuelta':'tour'][k];return`<svg class="j" viewBox="0 0 18 16" aria-hidden="true"><path d="M6 1 1 3.500 2.500 8 5 7v8h8V7l2.500 1L17 3.500 12 1Q9 4 6 1Z" fill="${c[0]}" stroke="${c[1]}"/>${c[2]?[[4,4.500],[7,5.500],[11,5.500],[14,4.500],[9,8.300],[7,11],[11,11],[9,13.300]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.15" fill="${c[2]}"/>`).join(''):''}</svg>`};
-const winner=(l,y)=>l[2]?R(l[2],l[3],l[5]):l[4]?T(tk(l[4],y),l[4]):'';
+const winner=(l,y)=>l[2]?R(l[2],l[3],l[5]):l[4]?T(tk(l[4],y),l[4],l[5]):'';
 const tbl=(h,rows)=>`<table><thead><tr>${h.map(([t,c])=>`<th class="${c||''}">${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][1]||''}${i==0&&c===1?' w':''}">${c??''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 const dm=d=>d.slice(8)+'.'+d.slice(5,7);
 const page=(t,sub,body,band='',crumb='')=>{main.dataset.band=band;document.title=(t=='Man-Game Cycling Stats'?'':t+' | ')+'Man-Game Cycling Stats';main.innerHTML=`<div class="title"><div class="wrap"><h1>${esc(t)}${crumb}</h1>${sub?`<p>${sub}</p>`:''}</div></div><div class="wrap">${body}</div>`};
 const stg=(r,n)=>n=='day'?'Result':n=='final'?'Final result':n==0?'Prologue':typeof n=='number'?'Stage '+n:LONG[n];
 const link=(id,n)=>`#race--${id}`+(n=='day'?'--stage-1':typeof n=='number'?`--stage-${n}`:n=='final'?'':`--end--${n}`);
-const num=v=>v?v.toLocaleString('en-GB'):'',wcp=v=>v?`<span class="wp" title="Wildcard points: not counted in any ranking">${num(v)}</span>`:'';
+const num=v=>v?v.toLocaleString('en-GB'):'',wcp=v=>v?`<span class="wp" ${TIP}>${num(v)}</span>`:'';
 const DIV={PT:'Pro Tour',PCT:'Pro Continental Tour',CT:'Continental Tour',DEV:'Development teams'};
 const rname=(I,id)=>I.races.find(r=>r.id==id)?.name||id;
 const best=(I,y,i)=>I.riders.map(r=>[r,r[2].find(s=>s[0]==y)]).filter(x=>x[1]&&x[1][i]).sort((a,b)=>b[1][i]-a[1][i]||b[1][3]-a[1][3]||b[1][4]-a[1][4]);
@@ -47,8 +47,8 @@ rankings(I,d='PT'){const all=d=='ALL';if(!all&&!DIV[d])return V.none();const y=I
 async home(I){
   const feed=I.races.flatMap(r=>r.log.map(l=>[r,l])).sort((a,b)=>b[1][7]-a[1][7]).slice(0,20),y=I.races[0].season,f=I.races.find(r=>!r.oneday)||I.races[0];
   page('Man-Game Cycling Stats',`Season ${y}: results, standings and statistics from the PCM.daily Man-Game`,`<div class="cols"><div><section><h2>Latest results</h2>${tbl([['Posted','s hide'],['Race'],['Winner'],['Team','hide']],feed.map(([r,l])=>[day(l[1]),`<a href="${link(r.id,r.oneday?'day':l[0])}">${esc(r.name)}${r.oneday?'':' '+stg(r,l[0]).toLowerCase()}</a>${l[6]?' ('+l[6]+')':''}`,winner(l,r.season)+(l[2]?`<small>${esc(l[4])}</small>`:''),l[2]?T(tk(l[4],r.season),l[4]):'']))}</section></div>
-  <aside><section><h2>${esc(f.name)} ${f.season}</h2>${leaders(f)}<p><a href="#race--${f.id}">Race overview</a></p></section>
-  <section><h2>Pro Tour ranking</h2>${tbl([['#','p'],['Team'],['Points','n']],rank(I,y,'PT').slice(0,10).map((t,i)=>[i+1,T(t[0],t[1],t[9]),num(t[10])]))}<p><a href="#rankings">All rankings</a></p></section>
+  <aside>${Object.values(I.next||{}).some(l=>l.length)?`<section><h2>Upcoming races ${y}</h2>${Object.entries(I.next).filter(([,l])=>l.length).map(([d,l])=>`<h3>${DIV[d]||esc(d)}</h3><ol class="up">${l.map(n=>`<li>${esc(n)}</li>`).join('')}</ol>`).join('')}</section>`:''}<section><h2>${esc(f.name)} ${f.season}</h2>${leaders(f)}<p><a href="#race--${f.id}">Race overview</a></p></section>
+  <section><h2>Pro Tour ranking ${y}</h2>${tbl([['#','p'],['Team'],['Points','n']],rank(I,y,'PT').slice(0,10).map((t,i)=>[i+1,T(t[0],t[1],t[9]),num(t[10])]))}<p><a href="#rankings">All rankings</a></p></section>
   <section><h2>Most wins in ${y}</h2>${tbl([['#','p'],['Rider'],['Wins','n']],best(I,y,2).slice(0,10).map(([r,s],i)=>[i+1,R(r[0],r[1],r[3]),s[2]]))}<p><a href="#stats">All statistics</a></p></section></aside></div>`)},
 races(I){const Y=[...new Set(I.races.map(r=>r.season))].sort((a,b)=>b-a);
   page('Races',`${I.races.length} race${I.races.length>1?'s':''} in the database`,Y.map(y=>`<section><h2>Season ${y}</h2>${tbl([['Posted','s hide'],['Race'],['Class','hide'],['Winner'],['Team','hide']],I.races.filter(r=>r.season==y).map(r=>[r.from==r.to?day(r.to):day(r.from)+' – '+day(r.to),`<a href="#race--${r.id}">${esc(r.name)}</a>${r.done?'':' <span class="s">(in progress)</span>'}`,r.cat,r.gc?winner([0,0,...r.gc.slice(0,3),r.gc[3]],y)+(r.gc[0]?`<small>${esc(r.gc[2])}</small>`:''):'',r.gc?.[0]?T(tk(r.gc[2],y),r.gc[2]):'']))}</section>`).join(''))},
@@ -98,7 +98,7 @@ async rider(I,k,view='overview',year){const r=(await get(`riders/${crc(k)%I.rb}.
     const H=[['Days','n'],['Wins','n'],['Top 3','n'],['Top 10','n'],['Points','n']];
     head(`<div class="half"><section><h2>Per season</h2>${tbl([['Season'],...H],Y.map(y=>line(y,R0.filter(x=>x[0].startsWith(y)))))}</section><section><h2>Per race class</h2>${tbl([['Class'],...H],C.map(c=>line(c,R0.filter(x=>race(x[0]).cat==c))))}</section></div>`);return flag()}
   const G=new Map();for(const x of R0)if(x[3]<=20&&x[7]!='TTT'&&x[1]!='teams'){const m=race(x[0]),g=[x[3],m.name,kindOf(x)].join('|');G.has(g)?G.get(g).n++:G.set(g,{x,m,n:1,Y:new Set,kd:kindOf(x),w:x[8]||0});const q=G.get(g);q.Y.add("'"+x[0].slice(2,4));q.w=Math.max(q.w,x[8]||0)}
-  const top=[...G.values()].sort((a,b)=>b.w-a.w||a.x[3]-b.x[3]).slice(0,12);
+  const top=[...G.values()].sort((a,b)=>b.w-a.w||a.x[3]-b.x[3]).slice(0,10);
   const paid=R0.filter(x=>!wild(x)&&x[8]),SP=[['One-day races',x=>x[1]=='day'&&!x[7]],['GC',x=>x[1]=='gc'||x[1]=='teams'],['Stages',x=>typeof x[1]=='number'&&!x[7]],['Time trials',x=>x[7]],['Jerseys',x=>['points','kom','youth'].includes(x[1])]].map(([n,f])=>[n,tot(paid.filter(f))]),mx=Math.max(...SP.map(x=>x[1]),1);
   const place=(y,d)=>I.riders.filter(q=>{const e=q[2].find(s=>s[0]==y);return e&&e[9]==d&&e[7]>me.find(s=>s[0]==y)[7]}).length+1;
   const yr=Y.includes(year)?year:Y[0],E=R0.filter(x=>x[0].startsWith(yr)),ids=[...new Set(E.map(x=>x[0]))],now=me.find(s=>s[0]==yr);
@@ -108,22 +108,34 @@ async rider(I,k,view='overview',year){const r=(await get(`riders/${crc(k)%I.rb}.
     return`<tr class="race"><td class="d">${dm(m.from)} › ${dm(m.to)}</td><td></td><td></td><td><a href="#race--${id}">${esc(m.name)}</a> <span class="s">(${m.cat})</span></td><td class="hide"></td><td class="n">${wild(L[0])?wcp(tot(L)):num(tot(L))}</td></tr>`+L.map(x=>`<tr class="${x[3]=='DNF'?'out':''}">${cells(x,`${LONG[x[1]]?J(x[1],id):''}<a href="${link(id,x[1])}">${what(x)}</a>`,typeof x[1]=='number'?dm(x[2]):'')}</tr>`).join('')}).join('');
   const flat=f=>()=>[...E].filter(x=>x[3]!='DNF'&&x[1]!='teams').sort(f).map(x=>`<tr>${cells(x,`${LONG[x[1]]?J(x[1],x[0]):''}<a href="${link(x[0],x[1])}">${esc(race(x[0]).name)}${what(x)?' | '+what(x):''}</a> <span class="s">(${race(x[0]).cat})</span>`,dm(x[2]))}</tr>`).join('');
   const SORT={date:['Date',byDate],result:['Result',flat((a,b)=>a[3]-b[3]||(b[8]||0)-(a[8]||0))],points:['Points',flat((a,b)=>(b[8]||0)-(a[8]||0)||a[3]-b[3])]};
-  head(`<div class="rp"><div class="main">
+  head(`<div class="rp"><div class="main"><div class="lead"><div><section><h2>Info</h2><ul class="info"><li><b>Date of birth:</b> ${r.born?`${day(r.born)} (${age})`:'–'}</li><li><b>Nationality:</b> ${r.nat?F(r.nat)+esc(FL[r.nat][1]):'–'}</li><li><b>Weight:</b> ${r.weight?r.weight+' kg':'–'} &nbsp; <b>Height:</b> ${r.height?(r.height/100).toFixed(2)+' m':'–'}</li></ul></section><section><h2>Points per specialty</h2><ul class="spec">${SP.map(([n,v],i)=>`<li><span class="bar2"><i style="width:${v/mx*100}%;background:var(--s${i+1})"></i></span><b>${num(v)||0}</b> ${n}</li>`).join('')}</ul></section></div><section><h2>Top results</h2>${top.length?`<ol class="tops">${top.map(g=>`<li><b>${g.n>1?g.n+'x ':''}${ord(g.x[3])}</b> <span>${LONG[g.x[1]]?J(g.x[1],g.x[0]):''}${g.kd?g.kd+' ':''}<a href="${g.n>1?'#race--'+g.x[0]:link(g.x[0],g.x[1])}">${esc(g.m.name)}</a> <span class="s">(${[...g.Y].join(', ')})</span></span></li>`).join('')}</ol>`:'<p class="s">No top-20 results yet.</p>'}</section></div>
   <nav class="years" aria-label="Season">${Y.map(y=>`<a href="#rider--${k}--overview--${y}"${y==yr?' aria-current="page"':''}>${y}</a>`).join('')}<span class="sort">Sort by ${Object.entries(SORT).map(([v,[t]])=>`<button type="button" data-s="${v}"${v=='date'?' aria-pressed="true"':''}>${t}</button>`).join('')}</span></nav>
   <table class="log"><thead><tr><th class="d">Date</th><th class="r">Result</th><th class="g"></th><th>Race</th><th class="n hide">Gap</th><th class="n">Points</th></tr></thead><tbody id="log">${byDate()}</tbody></table>
   <p class="sumline"><b>${now?.[1]||0}</b> race days &nbsp;|&nbsp; <b>${now?.[2]||0}</b> wins &nbsp;|&nbsp; <b>${num(now?.[7])||0}</b> points${now?.[8]?` &nbsp;|&nbsp; ${wcp(now[8])} as wildcard, not counted`:''}</p></div>
-  <aside><div class="first"><section><h2>Info</h2><ul class="info"><li><b>Date of birth:</b> ${r.born?`${day(r.born)} (${age})`:'–'}</li><li><b>Nationality:</b> ${r.nat?F(r.nat)+esc(FL[r.nat][1]):'–'}</li><li><b>Weight:</b> ${r.weight?r.weight+' kg':'–'} &nbsp; <b>Height:</b> ${r.height?(r.height/100).toFixed(2)+' m':'–'}</li></ul></section></div>
-  <section><h2>Points per specialty</h2><ul class="spec">${SP.map(([n,v],i)=>`<li><span class="bar2"><i style="width:${v/mx*100}%;background:var(--s${i+1})"></i></span><b>${num(v)||0}</b> ${n}</li>`).join('')}</ul></section>
-  <section><h2>Top results</h2>${top.length?`<ol class="tops">${top.map(g=>`<li><b>${g.n>1?g.n+'x ':''}${ord(g.x[3])}</b> <span>${LONG[g.x[1]]?J(g.x[1],g.x[0]):''}${g.kd?g.kd+' ':''}<a href="${g.n>1?'#race--'+g.x[0]:link(g.x[0],g.x[1])}">${esc(g.m.name)}</a> <span class="s">(${[...g.Y].join(', ')})</span></span></li>`).join('')}</ol>`:'<p class="s">No top-20 results yet.</p>'}</section>
+  <aside>
+  
+  
   <section><h2>Teams</h2><ul class="info">${Object.entries(r.teams).reverse().map(([y,t])=>`<li><b>${y}</b> &nbsp; ${T(t[1],t[0])} <span class="s">(${me.find(s=>s[0]==y)?.[9]||'–'})</span></li>`).join('')}</ul></section>
   <section><h2>Ranking per season</h2>${tbl([['Season'],['Points','n'],['#','n']],me.map(s=>[s[0],(num(s[7])||0)+(s[8]?' '+wcp(s[8]):''),s[7]&&s[9]?place(s[0],s[9])+` <span class="s">${s[9]}</span>`:'–']))}</section>
   <section><h2>Key statistics</h2><dl>${[['Race days',sum(1)],['Wins',sum(2)],['Top 3',sum(3)],['Top 10',sum(4)],['Grand Tour starts',new Set(R0.filter(x=>/giro-d-italia|tour-de-france|vuelta-a-espana/.test(x[0])).map(x=>x[0])).size],['Races not finished',new Set(R0.filter(x=>x[3]=='DNF').map(x=>x[0])).size]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section></aside></div>`);flag();
   main.querySelector('.sort').onclick=e=>{const b=e.target.closest('button');if(!b)return;main.querySelectorAll('.sort button').forEach(q=>q.toggleAttribute('aria-pressed',q==b));b.setAttribute('aria-pressed','true');$('#log').innerHTML=SORT[b.dataset.s][1]()}},
-async team(I,k){if(!I.teams.some(t=>t[0]==k))return V.none();const t=(await get(`teams/${crc(k)%I.tb}.json`))[k];
+async team(I,k){const me=I.teams.find(t=>t[0]==k);if(!me)return V.none();const t=(await get(`teams/${crc(k)%I.tb}.json`))[k];
   const M=t.managers?.length?`Manager: <b>${esc(t.managers.join(' & '))}</b>${t.since?`, since ${+t.since}`:''}`:'';
-  const wild=I.races.filter(r=>r.wild.includes(k)),pl=rank(I,t.season,t.div).findIndex(x=>x[0]==k)+1;
-  page(t.name,`${F(t.nat)}<span class="now">${esc(t.div||'')} ${t.season}</span> &nbsp; ${M}`,`<div class="key">${pl?`<div><b>${pl}</b><span>${esc(t.div)} ranking</span></div>`:''}<div><b>${num(t.pts)||0}</b><span>Points</span>${t.wc?`<em class="wp" title="Not counted in any ranking">${num(t.wc)} as wildcard</em>`:''}</div>${[['Wins',t.tot[0]],['Top 3',t.tot[1]],['Top 10',t.tot[2]],['Riders used',t.riders.length]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>${wild.length?`<p>${WC} Wildcard in ${wild.map(r=>`<a href="#race--${r.id}">${esc(r.name)}</a>`).join(', ')}.</p>`:''}<div class="half"><section><h2>Riders</h2>${tbl([['Rider'],['Days','n'],['Wins','n'],['Top 10','n'],['Points','n']],t.riders.map(r=>[R(r[0],r[1],r[6]),r[2],r[3]||'',r[5]||'',(num(r[7])||(r[8]?'':0))+(r[8]?`<br>${wcp(r[8])}`:'')]))}</section>
-  <section><h2>Best results</h2>${t.res.length?tbl([['#','p'],['Rider'],['Race']],t.res.slice(0,30).map(x=>[x[3],x[4]?R(x[4],x[5]):'Team time trial',`<a href="${link(x[0],x[1])}">${esc(rname(I,x[0]))}${x[1]=='day'?'':', '+stg(0,x[1]).toLowerCase()}</a>${wild.some(w=>w.id==x[0])?WC:''}`])):'<p class="s">No top-10 results yet.</p>'}</section></div>`)},
+  const race=id=>I.races.find(r=>r.id==id),wild=id=>race(id).wild.includes(k),pl=rank(I,t.season,t.div).findIndex(x=>x[0]==k)+1;
+  const hist=I.teams.filter(x=>x[0]==k||x[8]&&x[8]==me[8]).sort((a,b)=>b[2]-a[2]); // historikken følger manageren
+  const H=['GC / one-day','Stages','Leader days','Points + KOM','Youth','Team class.'],sum=L=>H.map((_,i)=>L.reduce((a,r)=>a+r[4+i],0)),all=v=>v.reduce((a,b)=>a+b,0);
+  const nums=(v,w)=>[...v,all(v)].map((x,i)=>`<td class="n${i==H.length?' sum':''}">${w?wcp(x):num(x)||(i==H.length?0:'')}</td>`).join('');
+  const T0=sum(t.races.filter(r=>!wild(r[0])).flatMap(r=>r[1])),W0=sum(t.races.filter(r=>wild(r[0])).flatMap(r=>r[1]));
+  const rows=t.races.map(([id,L],i)=>{const m=race(id),w=wild(id);return`<tbody><tr class="rw"><td class="s hide">${m.from==m.to?dm(m.to):dm(m.from)+' › '+dm(m.to)}</td><td><button type="button" aria-expanded="false" aria-label="Show riders in ${esc(m.name)}">+</button><a href="#race--${id}">${esc(m.name)}</a> <span class="s">(${m.cat})</span>${w?WC:''}${m.done?'':' <span class="s">in progress</span>'}</td>${nums(sum(L),w)}</tr>${L.map(r=>`<tr class="rr" hidden><td class="hide"></td><td><span class="pos">${r[3]??'–'}</span>${R(r[0],r[1],r[2])}</td>${nums(r.slice(4),w)}</tr>`).join('')}</tbody>`}).join('');
+  page(t.name,`<span class="now">${esc(t.div||'')} ${t.season}</span> &nbsp; ${M}`,`<nav class="years" aria-label="Season">${hist.map(x=>`<a href="#team--${x[0]}"${x[0]==k?' aria-current="page"':''}>${x[2]}${x[1]==t.name?'':' '+esc(x[1])}</a>`).join('')}</nav>
+  <div class="key" style="margin-top:14px">${pl?`<div><b>${pl}</b><span>${esc(t.div)} ranking</span></div>`:''}<div><b>${num(t.pts)||0}</b><span>Points</span>${t.wc?`<em class="wp" ${TIP}>${num(t.wc)} as wildcard</em>`:''}</div>${[['Wins',t.tot[0]],['Top 3',t.tot[1]],['Top 10',t.tot[2]],['Races',t.races.length],['Riders used',t.riders.length]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>
+  <section><h2>Races and points ${t.season}</h2><p class="note" style="margin:0 0 6px">Press + to see which riders scored. The number before a rider is the final position. <button type="button" id="xall" class="lnk">Open all</button></p><div class="scroll"><table class="pt"><thead><tr><th class="hide">Date</th><th>Race</th>${[...H,'Total'].map(h=>`<th class="n">${h}</th>`).join('')}</tr></thead>${rows}<tfoot><tr><td class="hide"></td><td>Counted in the ranking</td>${nums(T0)}</tr>${t.wc?`<tr><td class="hide"></td><td>As wildcard</td>${nums(W0,1)}</tr>`:''}</tfoot></table></div></section>
+  <div class="half"><section><h2>Riders</h2>${tbl([['Rider'],['Days','n'],['Wins','n'],['Top 10','n'],['Points','n']],t.riders.map(r=>[R(r[0],r[1],r[6]),r[2],r[3]||'',r[5]||'',(num(r[7])||(r[8]?'':0))+(r[8]?`<br>${wcp(r[8])}`:'')]))}</section>
+  <section><h2>Best results</h2>${t.res.length?tbl([['#','p'],['Rider'],['Race']],t.res.slice(0,30).map(x=>[x[3],x[4]?R(x[4],x[5]):F(t.nat)+'Team time trial',`<a href="${link(x[0],x[1])}">${esc(rname(I,x[0]))}${x[1]=='day'?'':', '+stg(0,x[1]).toLowerCase()}</a>${wild(x[0])?WC:''}`])):'<p class="s">No top-10 results yet.</p>'}</section></div>`);
+  main.querySelector('h1').insertAdjacentHTML('afterbegin',F(t.nat));
+  const open=(b,o)=>{b.setAttribute('aria-expanded',o);b.textContent=o?'–':'+';b.closest('tbody').querySelectorAll('.rr').forEach(r=>r.hidden=!o)},B=[...main.querySelectorAll('.rw button')];
+  main.querySelector('.pt').onclick=e=>{const b=e.target.closest('.rw button');if(b)open(b,b.textContent=='+')};
+  $('#xall').onclick=e=>{const o=B.some(b=>b.textContent=='+');B.forEach(b=>open(b,o));e.target.textContent=o?'Close all':'Open all'}},
 async race(I,id,st,kind){
   const m=I.races.find(r=>r.id==id);if(!m)return V.none();const D=await get(`races/${id}.json`),S=D.stages;
   if(m.oneday&&!st)st='stage-1';
@@ -161,7 +173,7 @@ async race(I,id,st,kind){
   if($('#pick'))$('#pick').onchange=e=>location.hash=e.target.value},
 none(){page('Page not found','','<p>There is nothing at this address. <a href="#races">See all races</a> or use the search.</p>')}
 };
-const leaders=f=>`<table><tbody>${['gc','points','kom','youth','teams'].filter(k=>f[k]).map(k=>`<tr><td>${J(k,f.id)}${NAME[k]}</td><td>${k=='teams'?T(tk(f.teams,f.season),f.teams):f[k][0]?R(f[k][0],f[k][1],f[k][3]):esc(f[k][2])}</td></tr>`).join('')}</tbody></table>`;
+const leaders=f=>`<table><tbody>${['gc','points','kom','youth','teams'].filter(k=>f[k]).map(k=>`<tr><td>${J(k,f.id)}${NAME[k]}</td><td>${k=='teams'?T(tk(f.teams[0],f.season),...f.teams):f[k][0]?R(f[k][0],f[k][1],f[k][3]):T(tk(f[k][2],f.season),f[k][2],f[k][3])}</td></tr>`).join('')}</tbody></table>`;
 const teamsBlock=D=>`<section><h2>Teams (${D.teamlist.length})</h2><ul class="teams">${[...D.teamlist].sort((a,b)=>a[3]-b[3]||a[1].localeCompare(b[1])).map(t=>`<li>${T(...t)}</li>`).join('')}</ul>${D.wild.length?`<p class="note">${WC} Wildcard: a guest team from a lower division. Its points, shown in yellow, are not counted.</p>`:''}</section>`;
 let ro;
 function chart(D){

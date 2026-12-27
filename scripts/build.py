@@ -16,7 +16,7 @@ for y in sorted(REF):
     for k,x in REF[y]['r'].items(): INFO[k]=x
 iso=lambda k:FLAG['ioc'].get(INFO[k][3]) if k in INFO else None
 riders=C.defaultdict(lambda:{'name':'','teams':{},'res':[],'pts':C.Counter(),'wc':C.Counter()})
-teams=C.defaultdict(lambda:{'name':'','season':0,'riders':{},'res':[],'tot':[0,0,0],'pts':0,'wc':0})
+teams=C.defaultdict(lambda:{'name':'','season':0,'riders':{},'res':[],'tot':[0,0,0],'pts':0,'wc':0,'races':{}})
 races=[]; notes=[]
 files=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/results/*/*.json'))]
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
@@ -77,8 +77,12 @@ for R in map(clean,files):
     guest={'PT':('PCT','CT','DEV'),'PTHC':('CT','DEV')}.get(level,())
     wild=[t for t,d in allt.items() if d in guest]
     SC=P.scale(y); cs,cd,ct=P.columns(sl,level); nopay={t for t,d in allt.items() if d is None}
-    def give(k,t,v):
+    def entry(k,t): return teams[t]['races'].setdefault(rid,{}).setdefault(k,[None,0,0,0,0,0,0])
+    def give(k,t,parts):
+        v=sum(parts.values())
         if not v or t in nopay: return 0
+        e=entry(k,t)
+        for c,x in parts.items(): e[c]+=x
         if t in wild: riders[k]['wc'][str(y)]+=v; teams[t]['wc']+=v
         else: riders[k]['pts'][str(y)]+=v; teams[t]['pts']+=v
         return v
@@ -100,7 +104,7 @@ for R in map(clean,files):
         if out: st['dnf']=[list(rx(*here[i-1][k])) for k in out]
         stages.append(st)
         if n=='final': continue
-        pay=C.Counter()                    # point på denne etape: (rytter, hold) -> point
+        pay=C.defaultdict(C.Counter)                    # point på denne etape: (rytter, hold) -> point
         if SC and cs:
             order=[(slug(r[1]),tid(r[2])) for r in (T.get('stage') or T.get('gc') or {'rows':[]})['rows']]; src=(T.get('stage') or {'rows':[]})['rows']; own={}
             if s['type']=='TTT':
@@ -113,11 +117,11 @@ for R in map(clean,files):
                 k=list(ri)[r[1]]; t=list(ti)[r[2]]
                 if own.get(k) and t not in nopay: r.append(own[k])
             for k,t in order:
-                if own.get(k): pay[k]+=own[k]
+                if own.get(k): pay[k][1 if one else 2]+=own[k]
             if not one and not(done and i==len(S)-1):
                 for kind,T2 in(('gc',SC['stage'][cs]),('points',SC['jersey'][cs]),('kom',SC['jersey'][cs]),('youth',SC['youth'][cs])):
                     for r in T.get(kind,{}).get('rows',[])[:5]:
-                        if v:=P.at(T2,r[0],'lead'): pay[slug(r[1])]+=v
+                        if v:=P.at(T2,r[0],'lead'): pay[slug(r[1])][3]+=v
         num='day' if one else n; ttt=s['type']=='TTT'; gc={slug(r[1]):r[0] for r in T.get('gc',{}).get('rows',[])}
         tp={}                              # holdtidskørsel: holdets placering gælder alle dets ryttere
         if ttt:
@@ -128,13 +132,15 @@ for R in map(clean,files):
         for r in (T.get('stage') or (T.get('gc') if ttt else None) or {'rows':[]})['rows']:
             k=slug(r[1]); t=tid(r[2]); p,g=(tp.get(t,(None,None)) if ttt else (r[0],r[3]))
             if p is None: continue
-            riders[k]['res'].append([rid,num,s['posted'],p,gc.get(k),g,t,s['type'],give(k,t,pay.pop(k,0))])
+            riders[k]['res'].append([rid,num,s['posted'],p,gc.get(k),g,t,s['type'],give(k,t,pay.pop(k,{}))])
+            e=entry(k,t); e[0]=p if one else gc.get(k,e[0])
             q=teams[t]['riders'].setdefault(k,[riders[k]['name'],0,0,0,0]); q[1]+=1
             if ttt: continue
             for a,b in((p==1,0),(p<=3,1),(p<=10,2)): q[2+b]+=a; teams[t]['tot'][b]+=a
             if p<=10: teams[t]['res'].append([rid,num,s['posted'],p,k,riders[k]['name']])
     for k,j in lastseen.items():           # udgået: DNF på alle resterende etaper og i det samlede
         for i in range(j+1,len(S)): riders[k]['res'].append([rid,S[i][0],S[i][1]['posted'],'DNF',None,None,tid(here[j][k][1]),S[i][1]['type']])
+        if j<len(S)-1 and not one: entry(k,tid(here[j][k][1]))[0]='DNF'
         if j<len(S)-1 and done and not one: riders[k]['res'].append([rid,'gc',last['posted'],'DNF',None,None,tid(here[j][k][1]),None])
     fin=(final or last)['tables']
     if done and not one:
@@ -143,7 +149,7 @@ for R in map(clean,files):
                 k=slug(r[1]); t=tid(r[2])
                 if kind!='gc' and r[0]>10 or lastseen.get(k,99)<len(S)-1: continue
                 v=P.at(SC['gc' if kind=='gc' else 'youth' if kind=='youth' else 'jersey'][cs],r[0]) if SC and cs else 0
-                riders[k]['res'].append([rid,kind,last['posted'],r[0],None,r[3],t,None,give(k,t,v)])
+                riders[k]['res'].append([rid,kind,last['posted'],r[0],None,r[3],t,None,give(k,t,{{'gc':1,'points':4,'kom':4,'youth':5}[kind]:v})])
                 if kind=='gc' and v and t not in nopay: next(q for q in stages[-1]['t']['gc']['rows'] if list(ri)[q[1]]==k).append(v)
                 if kind=='gc':
                     q=teams[t]['riders'].setdefault(k,[riders[k]['name'],0,0,0,0])
@@ -152,16 +158,17 @@ for R in map(clean,files):
         if SC and cs and 'teams' in fin:   # holdkonkurrencen: point til holdets fem bedste i den samlede stilling
             tpos={tid(r[1]):r[0] for r in fin['teams']['rows']}
             order=[(slug(r[1]),tid(r[2])) for r in fin.get('gc',{}).get('rows',[])]; tm=dict(order)
-            for k,v in P.ttt(SC['teams'][cs],order,tpos).items(): riders[k]['res'].append([rid,'teams',last['posted'],tpos[tm[k]],None,None,tm[k],None,give(k,tm[k],v)])
+            for k,v in P.ttt(SC['teams'][cs],order,tpos).items(): riders[k]['res'].append([rid,'teams',last['posted'],tpos[tm[k]],None,None,tm[k],None,give(k,tm[k],{6:v})])
     def who(r): return [slug(r[1]),riders[slug(r[1])]['name'],r[2],iso(slug(r[1]))]
     def head(k): return who(fin[k]['rows'][0]) if fin.get(k,{}).get('rows') else None
     def win(s):
         T=s['tables']
-        if s['type']=='TTT': return [None,None,T['ttt']['rows'][0][1] if 'ttt' in T else T['stage']['rows'][0][2],None]
+        if s['type']=='TTT':
+            t=T['ttt']['rows'][0][1] if 'ttt' in T else T['stage']['rows'][0][2]; return [None,None,t,teams[tid(t)].get('nat')]
         return who(T['stage']['rows'][0]) if 'stage' in T else [None]*4
     log=[[n,s['posted'],*win(s),s['type'],s['tid']] for n,s in S]
     races.append({'id':rid,'name':R['name'],'season':y,'cat':level,'oneday':one,'done':done,'of':want,'from':(S[0][1] if S else final)['posted'],'to':last['posted'],
-      'gc':log[0][2:6] if one else head('gc'),'points':head('points'),'kom':head('kom'),'youth':head('youth'),'teams':fin['teams']['rows'][0][1] if 'teams' in fin else None,'wild':wild,'scale':(ct if S and S[0][1]['type']=='TTT' else cd) if one else cs,'log':log})
+      'gc':log[0][2:6] if one else head('gc'),'points':head('points'),'kom':head('kom'),'youth':head('youth'),'teams':(lambda t:[t,teams[tid(t)].get('nat')])(fin['teams']['rows'][0][1]) if 'teams' in fin else None,'wild':wild,'scale':(ct if S and S[0][1]['type']=='TTT' else cd) if one else cs,'log':log})
     dump(f'races/{rid}.json',{**races[-1],'riders':[[k,riders[k]['name'],iso(k)] for k in ri],'teamlist':[[k,teams[k]['name'],teams[k].get('nat'),k in wild] for k in ti],'stages':stages})
 
 nb=max(8,len(riders)//60); nt=max(4,len(teams)//20); hsh=lambda k,n:zlib.crc32(k.encode())%n
@@ -172,6 +179,7 @@ for k,r in riders.items():
     RB[hsh(k,nb)][k]=r
 for b in range(nb): dump(f'riders/{b}.json',RB[b])
 for k,t in teams.items():
+    t['races']=[[r,[[k,riders[k]['name'],iso(k),*e] for k,e in sorted(E.items(),key=lambda q:(-sum(q[1][1:]),q[1][0] if isinstance(q[1][0],int) else 999))]] for r,E in sorted(t['races'].items(),key=lambda q:-order[q[0]])]
     t['res'].sort(key=lambda x:(x[3],x[2])); t['riders']=sorted([[a,*b,iso(a),riders[a]['pts'][str(t['season'])],riders[a]['wc'][str(t['season'])]] for a,b in t['riders'].items()],key=lambda x:(-x[7],-x[3],-x[4],-x[5],x[1])); TB[hsh(k,nt)][k]=t
 for b in range(nt): dump(f'teams/{b}.json',TB[b])
 def stat(r):
@@ -182,7 +190,11 @@ def stat(r):
         if x[7]!='TTT': q[1]+=x[3]==1; q[2]+=x[3]<=3; q[3]+=x[3]<=10
     return by
 races.sort(key=lambda r:r['log'][-1][-1],reverse=True)
-dump('index.json',{'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'races':races,
+cal=f"data/ref/calendar-{max(REF)}.json" if REF else ''; nxt={}
+if os.path.exists(cal):
+    run={slug(r['name']) for r in races if r['season']==max(REF)}
+    nxt={d:[n for n in L if slug(n) not in run][:3] for d,L in json.load(open(cal,encoding='utf-8')).items()}
+dump('index.json',{'next':nxt,'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'races':races,
  'riders':sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat')] for k,r in riders.items()],key=lambda x:x[1]),
  'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc']] for k,t in teams.items()],key=lambda x:x[1].lower())})
 for n in notes: print('OBS',n)
