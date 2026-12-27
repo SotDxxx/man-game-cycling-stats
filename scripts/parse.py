@@ -19,6 +19,9 @@ def secs(s):
     """'6h16'34' / '17'52' / '+ 1h06'39' / '+ 35' -> sekunder. None hvis det ikke er en tid."""
     m=re.fullmatch(r"\+?\s*(?:(\d+)h)?(?:(\d+)')?(\d+)(?:''|\")?",s.replace('’',"'").strip())
     return None if not m else int(m[1] or 0)*3600+int(m[2] or 0)*60+int(m[3])
+def race_class(page):
+    """Rapporterne er ofte mærket [HC], [C1] eller [C2]."""
+    m=re.search(r'\[(PTHC|HC|C1|C2)\]',text(page[page.find('forum_breadcrumbs'):][:90000])); return m and m[1]
 def unmangle(s):
     """Enkelte indlæg har utf-8 læst som kinesisk: 'H盲nninen' -> 'Hänninen'."""
     if not re.search(r'[\u3400-\u9fff]',s): return s
@@ -57,6 +60,8 @@ def parse(page):
         for i,r in enumerate(raw,1):
             c=list(r)
             while len(c)>n and not c[-1]: c.pop()
+            if len(c)==n and c[0].isdigit() and (g:=re.fullmatch(r"(.+?)\s*(\+ ?[\dh']+(?: \(\d+\))?|s\.t\.)",c[-1])): c[-1:]=[g[1],g[2]]   # hold og tid skrevet sammen
+            if len(c)==n+1 and not c[0]: c[0]=str(i)
             if len(c)==n and not c[0].isdigit(): c.insert(0,str(i))
             if team and len(c)>n+1: c=[c[0],c[1],c[-1]]
             if len(c)!=n+1 or not c[0].isdigit(): warn.append(f'{kind}: række {i} sprunget over: {c}'); continue

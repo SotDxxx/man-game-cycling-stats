@@ -14,7 +14,7 @@ Statistikside for PCM.daily Man-Game. Siden er statisk og kræver hverken login,
 - `config.json`: `only_races` begrænser, hvilke løb der hentes (`null` = alle). `season_starts` er første tråd-id i hver sæson, fundet i pausen efter Giro di Lombardia.
 - `aliases.json`: ret stavemåder af ryttere, hold og løb (`"forkert": "rigtigt"`).
 
-- `forums` i `config.json`: hvilke af de tre delfora der hentes fra (lige nu kun 28).
+- `forums` i `config.json`: hvilke af de tre delfora der hentes fra.
 
 ## Sæsondata
 `data/ref/<sæson>.json` rummer ryttere (land, fødselsdato, højde, vægt, hold) og managere. Den laves én gang pr. sæson med `scripts/reference.py` ud fra spillets database og managerlisten.
@@ -24,8 +24,13 @@ Statistikside for PCM.daily Man-Game. Siden er statisk og kræver hverken login,
 - Et løb er PT, når alle PT-hold deltager. Hold fra lavere divisioner er her wildcards.
 - En pointtabel udelades, hvis de fleste af dens ryttere ikke kørte løbet (fejl i forumindlægget).
 
+- Point: `scripts/points.py` ud fra `data/ref/points-<sæson>.json`. Wildcards får ikke talt point; de vises med gult.
+- Klasse: mærket [HC]/[C1]/[C2] i rapporten. Mangler det i HC/C1, er 18 eller flere PCT-hold = HC. Kan tvinges under `classes` i `aliases.json`.
+
 ## Hent ældre resultater i etaper
 Actions > Opdater resultater > Run workflow, og skriv f.eks. `200` i feltet. Næste kørsel fortsætter, hvor den slap.
+
+`python scripts/update.py --reparse` tolker alle hentede tråde igen efter en rettelse i parseren.
 
 ## Kør lokalt
     python scripts/update.py --backfill 30 && python scripts/check.py && python scripts/build.py

@@ -3,7 +3,7 @@
   python scripts/update.py --backfill 60     hent højst 60 ældre tråde og fortsæt, hvor sidste kørsel slap"""
 import argparse,datetime as D,glob,json,os,re,sys
 sys.path.insert(0,os.path.dirname(__file__))
-import fetch; from parse import parse,title,slug,stage_type
+import fetch; from parse import parse,title,slug,stage_type,race_class
 def load(p,d): return json.load(open(p,encoding='utf-8')) if os.path.exists(p) else d
 def save(p,o):
     os.makedirs(os.path.dirname(p) or '.',exist_ok=True)
@@ -18,7 +18,8 @@ def wanted(t):
 def take(forum,tid,t):
     name,st=title(t); name=alias['races'].get(name,name); y=season(tid)
     if y is None: return False
-    posted,tables,warn=parse(fetch.thread(tid,force=str(tid) in state['done']))
+    state.setdefault('titles',{})[str(tid)]=[forum,t]
+    page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page)
     if not {'stage','gc','ttt'}&set(tables):
         state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']; return True
     p=f'data/results/{y}/{slug(name)}.json'
@@ -31,6 +32,7 @@ def take(forum,tid,t):
     old=race['stages'].get(key)
     if old and old['tid']!=tid: warn.append(f'etape {key} findes allerede fra tråd {old["tid"]}')
     race['oneday']=st is None
+    if c:=race_class(page): race['class']=c
     race['stages'][key]={'tid':tid,'posted':posted,'type':stage_type(tables),'tables':tables}
     save(p,race); state['done'].setdefault(str(tid),D.date.today().isoformat())
     if warn: state['problems'][str(tid)]=[t,*warn]
@@ -39,8 +41,12 @@ def take(forum,tid,t):
 def recent(tid):
     d=state['done'].get(str(tid)); return d and (D.date.today()-D.date.fromisoformat(d)).days<cfg['recheck_days'] and tid in newest
 if __name__=='__main__':
-    a=argparse.ArgumentParser(); a.add_argument('--backfill',type=int,default=0); a=a.parse_args()
+    a=argparse.ArgumentParser(); a.add_argument('--backfill',type=int,default=0); a.add_argument('--reparse',action='store_true'); a=a.parse_args()
     if state.get('scope')!=cfg['only_races']: state['scope']=cfg['only_races']; state['cursor']={}   # nyt udvalg: begynd forfra
+    if a.reparse:      # tolk alle allerede hentede tråde igen (uden at spørge efter nye)
+        import shutil; T=state['titles']; keep=state['done']; state['done']={}; state['problems']={}; shutil.rmtree('data/results',ignore_errors=True)
+        for t in sorted(T,key=int): take(T[t][0],int(t),T[t][1])
+        state['done']=keep; save('data/state.json',state); sys.exit()
     n=0; newest=set(); limit=a.backfill or cfg['daily_max_threads']
     for f in cfg['forums']:
         row=state['cursor'].get(str(f),0) if a.backfill else 0; empty=0
