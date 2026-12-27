@@ -1,0 +1,34 @@
+name: Opdater resultater
+on:
+  schedule: [{cron: '17 4 * * *'}]     # hver nat ca. 05-06 dansk tid
+  push: {branches: [main]}
+  workflow_dispatch:
+    inputs:
+      backfill: {description: 'Antal ældre tråde der skal hentes (0 = kun nye)', default: '0'}
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: {group: site, cancel-in-progress: false}
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: main}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - name: Hent nye resultater
+        if: github.event_name != 'push'
+        env: {BACKFILL: '${{ inputs.backfill || 0 }}'}
+        run: python scripts/update.py --backfill "$BACKFILL"
+      - run: python scripts/check.py
+      - name: Gem data
+        if: github.event_name != 'push'
+        run: |
+          git config user.name 'mgcs-bot'; git config user.email 'mgcs-bot@users.noreply.github.com'
+          git add data && (git diff --cached --quiet || (git commit -m 'Nye resultater' && git push))
+      - run: python scripts/build.py
+      - uses: actions/upload-pages-artifact@v5
+        with: {path: site}
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,136 @@
+{
+const $=s=>document.querySelector(s),main=$('#main'),cache={};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=p=>cache[p]??=fetch('data/'+p).then(r=>{if(!r.ok)throw Error(p);return r.json()}).catch(e=>{delete cache[p];throw e});
+const slug=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ø/gi,'o').replace(/ł/gi,'l').replace(/æ/gi,'ae').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-');
+const crc=s=>{let c=-1;for(const b of new TextEncoder().encode(s)){c^=b;for(let i=0;i<8;i++)c=c>>>1^(c&1?0xEDB88320:0)}return(c^-1)>>>0};
+const two=n=>String(n).padStart(2,'0');
+const time=s=>s>=3600?`${s/3600|0}:${two((s%3600)/60|0)}:${two(s%60)}`:`${s/60|0}:${two(s%60)}`;
+const gap=s=>'+'+time(s);
+let FL={};
+const F=c=>{const f=FL[c];return f?`<i class="f" role="img" aria-label="${esc(f[1])}" title="${esc(f[1])}" style="background-position:-${f[0]%16*20}px -${(f[0]/16|0)*15}px"></i>`:''};
+const day=d=>{const[y,m,a]=d.split('-');return`${+a} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m-1]} ${y}`};
+const R=(k,n,c)=>F(c)+`<a href="#rider--${esc(k)}">${esc(n)}</a>`,T=(k,n,c,w)=>F(c)+`<a href="#team--${esc(k)}">${esc(n)}</a>`+(w?WC:'');
+const WC=' <span class="wc" title="Wildcard: takes part outside its own division">WC</span>';
+const tk=(t,y)=>slug(t).replace(/^-|-$/g,'')+'-'+y;
+const JC={gc:['#f45b93','#b81f59'],points:['#8e3fb0','#5d1f7a'],kom:['#2f7fe0','#1a52a0'],youth:['#fff','#7d8a88'],teams:['#9aa7b0','#5c6870']};
+const NAME={stage:'Stage',gc:'GC',points:'Points',kom:'KOM',youth:'Youth',teams:'Teams'},LONG={gc:'General classification',points:'Points classification',kom:'Mountains classification',youth:'Youth classification',teams:'Team classification'};
+const JD={gc:['#ffd23f','#a87f00'],points:['#23a455','#12693a'],kom:['#e2483d','#9c2219'],youth:['#fff','#7d8a88'],teams:['#9aa7b0','#5c6870']};
+const J=(k,id='')=>{const c=(/giro-d-italia/.test(id)?JC:JD)[k];return`<svg class="j" viewBox="0 0 18 16" aria-hidden="true"><path d="M6 1 1 3.5 2.5 8 5 7v8h8V7l2.500 1L17 3.500 12 1Q9 4 6 1Z" fill="${c[0]}" stroke="${c[1]}"/></svg>`};
+const winner=(l,y)=>l[2]?R(l[2],l[3],l[5]):l[4]?T(tk(l[4],y),l[4]):'';
+const tbl=(h,rows)=>`<table><thead><tr>${h.map(([t,c])=>`<th class="${c||''}">${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][1]||''}${i==0&&c===1?' w':''}">${c??''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const page=(t,sub,body,band='')=>{main.dataset.band=band;document.title=(t=='Man-Game Cycling Stats'?'':t+' | ')+'Man-Game Cycling Stats';main.innerHTML=`<div class="title"><div class="wrap"><h1>${typeof t=='string'?esc(t):''}</h1>${sub?`<p>${sub}</p>`:''}</div></div><div class="wrap">${body}</div>`};
+const stg=(r,n)=>n=='day'?'Result':n=='final'?'Final result':n==0?'Prologue':typeof n=='number'?'Stage '+n:LONG[n];
+const link=(id,n)=>`#race--${id}`+(n=='day'?'--stage-1':typeof n=='number'?`--stage-${n}`:n=='final'?'':`--end--${n}`);
+const rname=(I,id)=>I.races.find(r=>r.id==id)?.name||id;
+const best=(I,y,i)=>I.riders.map(r=>[r,r[2].find(s=>s[0]==y)]).filter(x=>x[1]&&x[1][i]).sort((a,b)=>b[1][i]-a[1][i]||b[1][3]-a[1][3]||b[1][4]-a[1][4]);
+
+const V={
+async home(I){
+  const feed=I.races.flatMap(r=>r.log.map(l=>[r,l])).sort((a,b)=>b[1][7]-a[1][7]).slice(0,20),y=I.races[0].season,f=I.races.find(r=>!r.oneday)||I.races[0];
+  page('Man-Game Cycling Stats',`Season ${y}: results, standings and statistics from the PCM.daily Man-Game`,`<div class="cols"><div><section><h2>Latest results</h2>${tbl([['Posted','s hide'],['Race'],['Winner'],['Team','hide']],feed.map(([r,l])=>[day(l[1]),`<a href="${link(r.id,r.oneday?'day':l[0])}">${esc(r.name)}${r.oneday?'':' '+stg(r,l[0]).toLowerCase()}</a>${l[6]?' ('+l[6]+')':''}`,winner(l,r.season)+(l[2]?`<small>${esc(l[4])}</small>`:''),l[2]?T(tk(l[4],r.season),l[4]):'']))}</section></div>
+  <aside><section><h2>${esc(f.name)} ${f.season}</h2>${leaders(f)}<p><a href="#race--${f.id}">Race overview</a></p></section>
+  <section><h2>Most wins in ${y}</h2>${tbl([['#','p'],['Rider'],['Wins','n']],best(I,y,2).slice(0,10).map(([r,s],i)=>[i+1,R(r[0],r[1],r[3]),s[2]]))}<p><a href="#stats">All statistics</a></p></section></aside></div>`)},
+races(I){const Y=[...new Set(I.races.map(r=>r.season))].sort((a,b)=>b-a);
+  page('Races',`${I.races.length} race${I.races.length>1?'s':''} in the database`,Y.map(y=>`<section><h2>Season ${y}</h2>${tbl([['Posted','s hide'],['Race'],['Class','hide'],['Winner'],['Team','hide']],I.races.filter(r=>r.season==y).map(r=>[r.from==r.to?day(r.to):day(r.from)+' – '+day(r.to),`<a href="#race--${r.id}">${esc(r.name)}</a>${r.done?'':' <span class="s">(in progress)</span>'}`,r.cat,r.gc?winner([0,0,...r.gc.slice(0,3),r.gc[3]],y)+(r.gc[0]?`<small>${esc(r.gc[2])}</small>`:''):'',r.gc?.[0]?T(tk(r.gc[2],y),r.gc[2]):'']))}</section>`).join(''))},
+riders(I){const y=I.races[0].season,L=I.riders.map(r=>[r,r[2][0]]);
+  page('Riders',`${L.length} riders`,`<div class="bar"><input id="flt" type="search" placeholder="Filter by rider or team" aria-label="Filter by rider or team" style="flex:1 1 240px"></div><div id="list"></div>`);
+  const draw=()=>{const q=slug($('#flt').value),M=L.filter(([r,s])=>slug(r[1]+' '+(s?.[5]||'')).includes(q));$('#list').innerHTML=tbl([['Rider'],['Team','hide'],['Days','n'],['Wins','n'],['Top 10','n']],M.slice(0,300).map(([r,s])=>[R(r[0],r[1],r[3])+(s?`<small>${esc(s[5])}</small>`:''),s?T(s[6],s[5]):'',s?.[1],s?.[2]||'',s?.[4]||'']))+(M.length>300?`<p class="note">Showing 300 of ${M.length}. Filter to narrow the list.</p>`:'')};
+  $('#flt').oninput=draw;draw()},
+teams(I){const Y=[...new Set(I.teams.map(t=>t[2]))].sort((a,b)=>b-a),N={PT:'Pro Tour',PCT:'Pro Continental Tour',CT:'Continental Tour',DEV:'Development teams',null:'Other'};
+  page('Teams',`${I.teams.length} teams with results`,Y.map(y=>Object.keys(N).map(d=>{const L=I.teams.filter(t=>t[2]==y&&String(t[7])==d).sort((a,b)=>b[4]-a[4]||b[5]-a[5]||b[6]-a[6]);return L.length?`<section><h2>${N[d]} ${y}</h2>${tbl([['Team'],['Manager','hide'],['Riders','n hide'],['Wins','n'],['Top 3','n'],['Top 10','n']],L.map(t=>[T(t[0],t[1],t[9])+`<small>${esc(t[8])}</small>`,esc(t[8]),t[3],t[4]||'',t[5]||'',t[6]||'']))}</section>`:''}).join('')).join(''))},
+stats(I){const y=I.races[0].season,B=(t,i)=>`<section><h2>${t}</h2>${tbl([['#','p'],['Rider'],['Team','hide'],['','n']],best(I,y,i).slice(0,20).map(([r,s],k)=>[k+1,R(r[0],r[1],r[3])+`<small>${esc(s[5])}</small>`,T(s[6],s[5]),s[i]]))}</section>`;
+  page('Statistics',`Season ${y}. Stage results and final general classifications both count.`,`<div class="half">${B('Most wins',2)}${B('Most top-3 places',3)}${B('Most top-10 places',4)}<section><h2>Teams by wins</h2>${tbl([['#','p'],['Team'],['Wins','n'],['Top 10','n']],I.teams.filter(t=>t[2]==y).sort((a,b)=>b[4]-a[4]||b[6]-a[6]).slice(0,20).map((t,i)=>[i+1,T(t[0],t[1],t[9]),t[4],t[6]]))}</section></div>`)},
+async rider(I,k){const b=await get(`riders/${crc(k)%I.rb}.json`),r=b[k];if(!r)return V.none();
+  const me=I.riders.find(x=>x[0]==k)[2],sum=i=>me.reduce((a,s)=>a+s[i],0),Y=[...new Set(r.res.map(x=>x[0].slice(0,4)))].sort().reverse();
+  const age=r.born?(n=>{const[y,m,d]=r.born.split('-').map(Number);return n.getFullYear()-y-(n.getMonth()+1<m||n.getMonth()+1==m&&n.getDate()<d)})(new Date()):0;
+  const top=r.res.filter(x=>x[3]<=20&&x[7]!='TTT').sort((a,b)=>a[3]-b[3]||(a[1]!='gc')-(b[1]!='gc')).slice(0,10);
+  const born=r.born?`${day(r.born)} (${age})`:'–';
+  const row=(id,x)=>{const c=LONG[x[1]],w=x[3]==1&&x[7]!='TTT';return`<tr class="${x[3]=='DNF'?'out':''}${c?' cls':''}"><td class="s hide">${typeof x[1]=='number'?day(x[2]):''}</td><td class="p res">${w?'<b>1</b>':x[3]}</td><td class="p gc">${x[4]??''}</td><td>${c?J(x[1],id):''}<a href="${link(id,x[1])}">${c||stg(0,x[1])}</a>${x[7]?' ('+x[7]+')':''}</td><td class="n s">${x[3]=='DNF'?'':x[1]=='points'||x[1]=='kom'?x[5]+' pts':x[3]==1||x[5]==null?'':gap(x[5])}</td></tr>`};
+  const srt=(a,b)=>(typeof a[1]=='number')-(typeof b[1]=='number')||(typeof a[1]=='number'?b[1]-a[1]:0);
+  const season=y=>{const E=r.res.filter(x=>x[0].startsWith(y)),ids=[...new Set(E.map(x=>x[0]))];return`<section><h2>Results ${y}</h2><table class="log"><thead><tr><th class="s hide">Date</th><th class="p">Result</th><th class="p gc">GC</th><th>Race</th><th class="n">Gap</th></tr></thead>${ids.map(id=>{const L=E.filter(x=>x[0]==id).sort(srt),m=I.races.find(q=>q.id==id),d=L[0];
+    return m.oneday?`<tbody><tr class="race"><td class="s hide">${day(d[2])}</td><td class="p res">${d[3]==1&&d[7]!='TTT'?'<b>1</b>':d[3]}</td><td></td><td><a href="#race--${id}--stage-1"><b>${esc(m.name)}</b></a> <span class="s">(${m.cat})</span></td><td class="n s">${d[3]==1?'':gap(d[5]||0)}</td></tr></tbody>`:
+    `<tbody><tr class="race"><td class="s hide">${day(m.from).replace(/ \d+$/,'')} – ${day(m.to).replace(/ \d+$/,'')}</td><td></td><td></td><td><a href="#race--${id}"><b>${esc(m.name)}</b></a> <span class="s">(${m.cat})</span></td><td></td></tr>${L.map(x=>row(id,x)).join('')}</tbody>`}).join('')}</table></section>`};
+  page(r.name,`${F(r.nat)}<span class="now">${T(r.teams[Y[0]][1],r.teams[Y[0]][0])}</span>`,`<div class="who"><aside><section><h2>Info</h2><dl>${[['Name',esc(r.name)],['Date of birth',born],['Nationality',r.nat?F(r.nat)+esc(FL[r.nat][1]):'–'],['Weight',r.weight?r.weight+' kg':'–'],['Height',r.height?(r.height/100).toFixed(2)+' m':'–'],['Place of birth','–']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
+  <section><h2>Key statistics</h2><dl>${[['Wins',2],['Top 3',3],['Top 10',4],['Race days',1]].map(([t,i])=>`<dt>${t}</dt><dd><b>${sum(i)}</b></dd>`).join('')}</dl></section>
+  <section><h2>Top results</h2>${top.length?tbl([['#','p'],['Race']],top.map(x=>[x[3],`<a href="${link(x[0],x[1])}">${esc(rname(I,x[0]))}${x[1]=='day'?'':', '+stg(0,x[1]).toLowerCase()}</a> <span class="s">'${x[0].slice(2,4)}</span>`])):'<p class="s">No top-20 results yet.</p>'}</section>
+  <section><h2>Teams</h2>${tbl([['Season'],['Team']],Object.entries(r.teams).reverse().map(([y,t])=>[y,T(t[1],t[0])]))}</section></aside><div class="logs">${Y.map(season).join('')}</div></div>`)},
+async team(I,k){if(!I.teams.some(t=>t[0]==k))return V.none();const t=(await get(`teams/${crc(k)%I.tb}.json`))[k];
+  const M=t.managers?.length?`Manager: <b>${esc(t.managers.join(' & '))}</b>${t.since?`, since ${+t.since}`:''}`:'';
+  const wild=I.races.filter(r=>r.wild.includes(k));
+  page(t.name,`${F(t.nat)}<span class="now">${esc(t.div||'')} ${t.season}</span> &nbsp; ${M}`,`<div class="key">${[['Wins',t.tot[0]],['Top 3',t.tot[1]],['Top 10',t.tot[2]],['Riders used',t.riders.length]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>${wild.length?`<p>${WC} Wildcard in ${wild.map(r=>`<a href="#race--${r.id}">${esc(r.name)}</a>`).join(', ')}.</p>`:''}<div class="half"><section><h2>Riders</h2>${tbl([['Rider'],['Days','n'],['Wins','n'],['Top 3','n'],['Top 10','n']],t.riders.map(r=>[R(r[0],r[1],r[6]),r[2],r[3]||'',r[4]||'',r[5]||'']))}</section>
+  <section><h2>Best results</h2>${t.res.length?tbl([['#','p'],['Rider'],['Race']],t.res.slice(0,30).map(x=>[x[3],x[4]?R(x[4],x[5]):'Team time trial',`<a href="${link(x[0],x[1])}">${esc(rname(I,x[0]))}${x[1]=='day'?'':', '+stg(0,x[1]).toLowerCase()}</a>${wild.some(w=>w.id==x[0])?WC:''}`])):'<p class="s">No top-10 results yet.</p>'}</section></div>`)},
+async race(I,id,st,kind){
+  const m=I.races.find(r=>r.id==id);if(!m)return V.none();const D=await get(`races/${id}.json`),S=D.stages;
+  if(m.oneday&&!st)st='stage-1';
+  const i=st=='end'?S.length-1:st?S.findIndex(s=>'stage-'+s.n==st):-1;if(st&&i<0)return V.none();
+  const opt=`<select id="pick" aria-label="Choose stage"><option value="#race--${id}">Overview</option>${S.map((s,j)=>`<option value="#race--${id}--stage-${s.n}"${j==i?' selected':''}>${stg(0,s.n)}${s.type?' ('+s.type+')':''}: ${esc((l=>l?.[3]||l?.[4]||'')(m.log[j]))}</option>`).join('')}</select>`;
+  const nav=(j,t)=>`<a class="${S[j]?'':'off'}" aria-label="${t.includes('Next')?'Next':'Previous'} stage" href="${S[j]?`#race--${id}--stage-${S[j].n}${kind&&kind!='stage'?'--'+kind:''}`:'#'}">${t}</a>`;
+  const bar=m.oneday?'':`<div class="bar">${st?nav(i-1,'‹<span class="t">&nbsp;Previous</span>'):''}${opt}${st?nav(i+1,'<span class="t">Next&nbsp;</span>›'):''}</div>`;
+  const state=m.oneday?'One-day race':m.done?`Final results, ${S.length} stages`:`After ${S.length}${m.of?' of '+m.of:''} stages`;
+  if(!st){
+    page(`${m.name} ${m.season}`,`<span class="now">${m.cat}</span> &nbsp; ${state}`,`${bar}<section><h2>Gap to the race leader, final top five</h2><div class="chart" id="ch"></div><p class="note">Minutes behind the leader after each stage. The line at the top is the leader's jersey.</p></section>
+    <div class="cols"><section><h2>Stages</h2>${tbl([['#','p'],['Posted','s hide'],['Winner'],['Team','hide'],['GC leader']],S.map(s=>{const w=m.log[S.indexOf(s)]||[],g=s.t.gc?.rows[0];return[`<a href="#race--${id}--stage-${s.n}">${s.n}</a>`,day(s.date),winner(w,m.season)+(s.type?` <span class="s">(${s.type})</span>`:'')+(w[2]?`<small>${esc(w[4])}</small>`:''),w[2]?T(tk(w[4],m.season),w[4]):'',g?R(...D.riders[g[1]]):'']}))}</section>
+    <aside><section><h2>${m.done?'Winners':'Leaders'}</h2>${leaders(m)}</section><section><h2>General classification</h2>${tbl([['#','p'],['Rider'],['Time','n']],S.at(-1).t.gc.rows.slice(0,10).map(r=>[r[0],R(...D.riders[r[1]]),r[0]==1?time(S.at(-1).t.gc.lead):gap(r[3])]))}<p><a href="#race--${id}--stage-${S.at(-1).n}--gc">Full classification</a></p></section></aside></div>${teamsBlock(D)}`,/giro-d-italia/.test(id)?'giro':'');
+    chart(D)
+  }else{
+    const s=S[i],p=S[i-1];if(!s.t[kind])kind=s.t.stage||s.t.ttt?'stage':Object.keys(s.t)[0];
+    const only=kind=='stage'&&!s.t.stage,tts=s.t.ttt&&kind=='stage'?`<h2>Team time trial</h2>${tbl([['#','p'],['Team'],['Time','n']],s.t.ttt.rows.map((r,j,A)=>[r[0],T(...D.teamlist[r[1]]),j?r[2]==A[j-1][2]?'<span class="s">s.t.</span>':gap(r[2]):time(s.t.ttt.lead)]))}<br>`:'';
+    const t=s.t[kind]||{rows:[]},old=new Map((p?.t[kind]?.rows||[]).map(r=>[r[1],r])),g=new Map((s.t.gc?.rows||[]).map(r=>[r[1],r]));
+    const rd=r=>R(...D.riders[r[1]])+`<small>${esc(D.teamlist[r[2]][1])}</small>`,tt=i=>T(D.teamlist[i][0],D.teamlist[i][1],D.teamlist[i][2],D.teamlist[i][3]),tm=r=>T(D.teamlist[r[2]][0],D.teamlist[r[2]][1],null,D.teamlist[r[2]][3]);
+    const mv=r=>{const o=old.get(r[1]);if(!o)return'';const d=o[0]-r[0];return d>0?`<span class="up">▲${d}</span>`:d<0?`<span class="down">▼${-d}</span>`:'<span class="s">–</span>'};
+    const tv=(r,j,q)=>j==0?time(t.lead):q==t.rows[j-1].at(-1)?'<span class="s">s.t.</span>':gap(q);
+    const H={stage:m.oneday?[['#','p'],['Rider'],['Team','hide'],['Time','n']]:[['#','p'],['GC','p'],['GC gap','n hide'],['Rider'],['Team','hide'],['Time','n']],
+      points:[['#','p'],['+/–','p'],['Rider'],['Team','hide'],['Points','n'],['Today','n']],teams:[['#','p'],['+/–','p'],['Team'],['Time','n']]};
+    const rows=t.rows.map((r,j)=>kind=='stage'?(m.oneday?[r[0],rd(r),tm(r),tv(r,j,r[3])]:[r[0],g.get(r[1])?.[0],g.get(r[1])?gap(g.get(r[1])[3]):'',rd(r),tm(r),tv(r,j,r[3])]):
+      kind=='teams'?[r[0],mv(r),tt(r[1]),tv(r,j,r[2])]:kind=='points'||kind=='kom'?[r[0],mv(r),rd(r),tm(r),r[3],(d=>d?`<span class="${d>0?'up':'down'}">${d>0?'+':''}${d}</span>`:'')(r[3]-(old.get(r[1])?.[3]||0))]:[r[0],mv(r),rd(r),tm(r),tv(r,j,r[3])]);
+    if(kind=='stage'||kind=='gc')for(const[a,b]of s.dnf||[]){const r=[0,a,b];rows.push(kind=='gc'?['DNF','',rd(r),tm(r),'']:['DNF','','',rd(r),tm(r),''])}
+    const lead=['gc','points','kom','youth','teams'].filter(k=>s.t[k]);
+    page(`${m.name} ${m.season}`,`<span class="now">${m.oneday?'Result':stg(0,s.n)}${s.type?' ('+s.type+')':''}</span> &nbsp; ${m.cat} &nbsp; <a href="#race--${id}">${m.oneday?'':'Race overview'}</a>`,`${bar}
+    <nav class="tabs" aria-label="Classification">${Object.keys(NAME).filter(k=>s.t[k]||k=='stage'&&s.t.ttt).map(k=>`<a href="#race--${id}--stage-${s.n}${k=='stage'?'':'--'+k}"${k==kind?' aria-current="page"':''}>${NAME[k]}</a>`).join('')}</nav>
+    <div class="cols"><section>${tts}${only?'':tbl(H[kind=='kom'?'points':kind]||[['#','p'],['+/–','p'],['Rider'],['Team','hide'],['Time','n']],rows)}</section>
+    <aside><section><h2>Race information</h2><dl>${[['Posted',day(s.date)],['Class',m.cat],s.t.stage&&['Winning time',time(s.t.stage.lead)],s.t.stage&&['Finishers',s.t.stage.rows.length],s.dnf&&['Abandoned',s.dnf.length],['Source',`<a href="https://pcmdaily.com/forum/viewthread.php?thread_id=${+s.tid}">Race report on PCM.daily</a>`]].filter(Boolean).map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section>
+    ${lead.length?`<section><h2>Leaders after this stage</h2><table><tbody>${lead.map(k=>{const r=s.t[k].rows[0];return`<tr><td>${J(k,id)}${NAME[k]}</td><td>${k=='teams'?T(...D.teamlist[r[1]].slice(0,3)):R(...D.riders[r[1]])}</td></tr>`}).join('')}</tbody></table></section>`:''}
+</aside></div>`,/giro-d-italia/.test(id)?'giro':'')
+  }
+  if($('#pick'))$('#pick').onchange=e=>location.hash=e.target.value},
+none(){page('Page not found','','<p>There is nothing at this address. <a href="#races">See all races</a> or use the search.</p>')}
+};
+const leaders=f=>`<table><tbody>${['gc','points','kom','youth','teams'].filter(k=>f[k]).map(k=>`<tr><td>${J(k,f.id)}${NAME[k]}</td><td>${k=='teams'?T(tk(f.teams,f.season),f.teams):f[k][0]?R(f[k][0],f[k][1],f[k][3]):esc(f[k][2])}</td></tr>`).join('')}</tbody></table>`;
+const teamsBlock=D=>`<section><h2>Teams (${D.teamlist.length})</h2><ul class="teams">${[...D.teamlist].sort((a,b)=>a[3]-b[3]||a[1].localeCompare(b[1])).map(t=>`<li>${T(...t)}</li>`).join('')}</ul>${D.wild.length?`<p class="note">${WC} Wildcard: rides this Pro Tour race as a guest from a lower division.</p>`:''}</section>`;
+let ro;
+function chart(D){
+  const S=D.stages.filter(s=>s.t.gc),box=$('#ch');if(S.length<3){box.closest('section').remove();return}
+  const top=S.at(-1).t.gc.rows.slice(0,5).map((r,i)=>({name:D.riders[r[1]][1],c:`var(--s${i+1})`,v:S.map(s=>s.t.gc.rows.find(q=>q[1]==r[1])?.[3]??null)}));
+  const max=Math.ceil(Math.max(...top.flatMap(t=>t.v))/60),step=[1,2,5,10,15,30,60].find(x=>max/x<=5)||120;
+  const draw=()=>{const W=box.clientWidth,H=300,sm=W<560,L=34,B=26,Tp=10,Rr=sm?98:176,x=i=>L+i*(W-L-Rr)/(S.length-1),y=v=>Tp+v/60/max*(H-Tp-B);
+    const last=top.map(t=>({t,y:y(t.v.at(-1))})).sort((a,b)=>a.y-b.y);last.forEach((l,i)=>{if(i)l.y=Math.max(l.y,last[i-1].y+17)});
+    let over=last.at(-1).y-(H-B);if(over>0)for(let i=last.length-1;i>=0&&over>0;i--){last[i].y=Math.min(last[i].y,H-B-(last.length-1-i)*17)}
+    let g='';for(let v=0;v<=max;v+=step)g+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v*60)}" y2="${y(v*60)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v*60)+5}" text-anchor="end">${v}'</text>`;
+    S.forEach((s,i)=>{if(!sm||i%4==0)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${s.n}</text>`});
+    box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gap to the race leader after each stage for the final top five">${g}<line id="cx" y1="${Tp}" y2="${H-B}" stroke="var(--soft)" visibility="hidden"/>${top.map(t=>`<polyline fill="none" stroke="${t.c}" stroke-width="2" stroke-linejoin="round" points="${t.v.map((v,i)=>v==null?'':`${x(i)},${y(v)}`).join(' ')}"/><circle cx="${x(S.length-1)}" cy="${y(t.v.at(-1))}" r="4" fill="${t.c}" stroke="var(--bg)" stroke-width="2"/>`).join('')}${last.map(l=>`<rect x="${W-Rr+10}" y="${l.y-2}" width="10" height="4" fill="${l.t.c}"/><text class="l" x="${W-Rr+25}" y="${l.y+5}">${esc(sm?l.t.name.split(' ').at(-1):l.t.name)}</text>`).join('')}</svg><div class="tip" hidden></div>`;
+    const tip=box.querySelector('.tip'),cx=box.querySelector('#cx');
+    box.onpointermove=e=>{const i=Math.max(0,Math.min(S.length-1,Math.round((e.clientX-box.getBoundingClientRect().left-L)/(x(1)-x(0)))));cx.setAttribute('x1',x(i));cx.setAttribute('x2',x(i));cx.setAttribute('visibility','visible');
+      tip.innerHTML=`<b>After stage ${esc(S[i].n)}</b><br>`+[...top].sort((a,b)=>a.v[i]-b.v[i]).map(t=>`<i style="background:${t.c}"></i>${esc(t.name)} ${t.v[i]?gap(t.v[i]):'leader'}`).join('<br>');tip.hidden=false;
+      tip.style.left=Math.max(0,x(i)+12+tip.offsetWidth>W?x(i)-12-tip.offsetWidth:x(i)+12)+'px';tip.style.top='40px'};
+    box.onpointerleave=()=>{tip.hidden=true;cx.setAttribute('visibility','hidden')}};
+  ro=new ResizeObserver(draw);ro.observe(box)
+}
+let turn=0;
+async function go(){
+  const me=++turn,[v,...a]=(decodeURIComponent(location.hash.slice(1))||'home').split('--');ro?.disconnect();$('#hits').hidden=true;
+  document.querySelectorAll('header nav a').forEach(l=>l.toggleAttribute('aria-current',l.hash.slice(1).startsWith(v.replace(/s$/,''))));
+  try{const I=await get('index.json');if(me!=turn)return;FL=I.flags;$('#built').textContent='Updated '+day(I.built.slice(0,10));await(Object.hasOwn(V,v)?V[v]:V.none)(I,...a)}
+  catch(e){console.error(e);main.innerHTML='<p class="wrap" style="padding-top:24px">The results could not be loaded. Reload the page to try again.</p>'}
+}
+let prev='';
+addEventListener('hashchange',()=>{const r=location.hash.split('--').slice(0,2).join();go().then(()=>{if(r!=prev||!r.startsWith('#race'))scrollTo(0,0);prev=r})});
+const find=$('#find'),hits=$('#hits');let sel=-1;
+find.oninput=async()=>{const q=slug(find.value).replace(/^-|-$/g,''),I=await get('index.json');sel=-1;if(q.length<2){hits.hidden=true;return}
+  const H=[...I.races.filter(r=>r.id.includes(q)).slice(0,4).map(r=>['race--'+r.id,r.name+' '+r.season,'Race']),...I.teams.filter(t=>t[0].includes(q)).slice(0,4).map(t=>['team--'+t[0],t[1]+' '+t[2],'Team']),...I.riders.filter(r=>r[0].includes(q)).slice(0,8).map(r=>['rider--'+r[0],r[1],'Rider'])].slice(0,10);
+  hits.innerHTML=H.map(h=>`<li><a href="#${esc(h[0])}">${esc(h[1])}<small>${h[2]}</small></a></li>`).join('')||'<li style="padding:9px">No matches</li>';hits.hidden=false};
+find.onkeydown=e=>{const A=[...hits.querySelectorAll('a')];if(e.key=='Escape')hits.hidden=true;if(e.key=='Enter'&&A.length){location.hash=A[Math.max(0,sel)].hash;find.value='';hits.hidden=true}
+  if(/^Arrow(Up|Down)$/.test(e.key)&&A.length){e.preventDefault();sel=(sel+(e.key=='ArrowDown'?1:-1)+A.length)%A.length;A.forEach((a,i)=>a.classList.toggle('on',i==sel))}};
+hits.onclick=()=>{find.value='';hits.hidden=true};document.addEventListener('click',e=>{if(!e.target.closest('.find'))hits.hidden=true});
+go()
+}

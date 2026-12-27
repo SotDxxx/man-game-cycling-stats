@@ -1,0 +1,20 @@
+{
+  "_only_races": "Fase 2: hele sæson 2026 i PT/PTHC. 'forums' styrer hvilke af de tre delfora der hentes fra.",
+  "only_races": null,
+  "season_starts": [
+    [
+      73516,
+      2026
+    ]
+  ],
+  "stages": {
+    "giro-d-italia": 21,
+    "tour-de-france": 21,
+    "vuelta-a-espana": 21
+  },
+  "daily_max_threads": 40,
+  "recheck_days": 4,
+  "forums": [
+    28
+  ]
+}

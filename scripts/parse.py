@@ -1,0 +1,89 @@
+"""Tolker en resultattråd til tal. Ingen AI: kun faste regler, og alt tvivlsomt giver en advarsel."""
+import collections as C,html,json,re,unicodedata
+KINDS=[('youth',r'young|youth|u25|u23'),('points',r'point|sprint'),('kom',r'mountain|kom|climb'),
+       ('teams',r'team'),('gc',r'\bgc\b|general|overall|final (result|standing)'),('stage',r'stage|result|race|finish order')]
+TABLE=re.compile(r"<table style='width:100%;'>(.*?)</table>",re.S)
+def text(s): return re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',s))).strip()
+def slug(s):
+    s=s.replace('ø','o').replace('Ø','O').replace('ł','l').replace('Ł','L').replace('ß','ss').replace('æ','ae').replace('đ','d')
+    s=unicodedata.normalize('NFKD',s).encode('ascii','ignore').decode().lower() if not s.isascii() else s.lower()
+    return re.sub(r'[^a-z0-9]+','-',s).strip('-')
+def title(t):
+    """'Paris Nice - Stage 5' -> ('Paris Nice', 5). Endagsløb giver (navn, None); 'Final Result' giver (navn, 'final')."""
+    t=re.sub(r'\s+',' ',t.replace('’',"'").replace('`',"'")).strip()
+    if m:=re.match(r'(.+?)[\s:,–-]+(?:stage|etape) ?(\d+)\b',t,re.I): return m[1].strip(),int(m[2])
+    if m:=re.match(r'(.+?)[\s:,–-]+prologue\b',t,re.I): return m[1].strip(),0
+    if m:=re.match(r'(.+?)[\s:,–-]+final (?:result|standing|gc)s?\b',t,re.I): return m[1].strip(),'final'
+    return t,None
+def secs(s):
+    """'6h16'34' / '17'52' / '+ 1h06'39' / '+ 35' -> sekunder. None hvis det ikke er en tid."""
+    m=re.fullmatch(r"\+?\s*(?:(\d+)h)?(?:(\d+)')?(\d+)(?:''|\")?",s.replace('’',"'").strip())
+    return None if not m else int(m[1] or 0)*3600+int(m[2] or 0)*60+int(m[3])
+def unmangle(s):
+    """Enkelte indlæg har utf-8 læst som kinesisk: 'H盲nninen' -> 'Hänninen'."""
+    if not re.search(r'[\u3400-\u9fff]',s): return s
+    try: return s.encode('gb18030').decode('utf-8')
+    except UnicodeError: return s
+SKIP=re.compile(r'favou?rite|breakdown|^\W*$',re.I)
+def parse(page):
+    """-> (posted, tables, warnings). Tid: rækker er [pos, rytter, hold, sekunder efter]; point: [pos, rytter, hold, point].
+    Holdlister ('teams' og holdtidskørsel 'ttt') er [pos, hold, sekunder efter]."""
+    warn=[]; tables={}
+    start=page.find('forum_breadcrumbs'); body=page[start:]
+    # '#1' er det første rigtige indlæg; over det kan der ligge en reklame-bot med dags dato.
+    m=re.search(r'#1 Posted on (\d\d)-(\d\d)-(\d{4})',text(body[:60000]))
+    if not m: warn.append('ingen dato fundet')
+    posted=f'{m[3]}-{m[2]}-{m[1]}' if m else None
+    for m in TABLE.finditer(body):
+        pre=body[max(0,m.start()-400):m.start()]; pre=pre[pre.find('>')+1:] if pre.find('<')>pre.find('>') or '<' not in pre else pre
+        lines=[l for l in (text(x) for x in re.split(r'<br ?/?>|</?div[^>]*>|</?table[^>]*>|</?tr>|</?td>',pre)) if l]
+        label=lines[-1].rstrip(': ') if lines else ''
+        raw=[[unmangle(text(x)) for x in re.findall(r'<td[^>]*>(.*?)</td>',r,re.S)] for r in re.findall(r'<tr>(.*?)</tr>',m[1],re.S)]
+        if raw and raw[0] and not raw[0][0].isdigit() and re.search(r'\b(rank|pos|name|nat)\b',' '.join(raw[0]),re.I): raw=raw[1:]
+        if not raw or raw==[['NC']]: continue
+        kinds=[k for k,rx in KINDS if len(label)<60 and re.search(rx,label,re.I)]
+        kind=kinds[0] if kinds else None
+        both=kind=='gc' and 'stage' in kinds and re.search('&|and',label)
+        big=len(raw)>=40 and len(raw[0])==4 and raw[0][0].isdigit() and secs(raw[0][3])
+        if SKIP.search(label) and not(big and not label): continue
+        if not kind and big and 'stage' not in tables: kind='stage'
+        width=C.Counter(len([x for x in r if x]) for r in raw).most_common(1)[0][0]
+        if kind=='stage' and width==3 and raw[0][0].isdigit(): kind='ttt'
+        if not kind or kind in tables:
+            if len(raw)>=20: warn.append(f'ukendt eller gentaget tabel: {label[:50]!r}')
+            continue
+        rows=[]; lead=None; gap=0; team=kind in('teams','ttt'); n=2 if team else 3; paren=0
+        shared=kind=='stage' and sum(r[0]==raw[0][0] for r in raw)>3   # holdtidskørsel: holdets placering står ved alle ryttere
+        for i,r in enumerate(raw,1):
+            c=list(r)
+            while len(c)>n and not c[-1]: c.pop()
+            if len(c)==n and not c[0].isdigit(): c.insert(0,str(i))
+            if team and len(c)>n+1: c=[c[0],c[1],c[-1]]
+            if len(c)!=n+1 or not c[0].isdigit(): warn.append(f'{kind}: række {i} sprunget over: {c}'); continue
+            pos=int(c[0]); q=re.search(r'\s*\((\d+)\)$',c[-1]); v=c[-1][:q.start()] if q else c[-1]
+            if q: pos=int(q[1]); paren+=1
+            if kind in('points','kom'):
+                if not v.isdigit(): warn.append(f'{kind}: ulæseligt pointtal {v!r}'); continue
+                val=int(v)
+            elif re.fullmatch(r's\.?t\.?',v,re.I): val=gap
+            else:
+                val=secs(v)
+                if val is None: warn.append(f'{kind}: ulæselig tid {v!r}'); continue
+                if lead is None: lead,val=val,0
+                elif '+' not in v: warn.append(f'{kind}: tid uden + i række {i}: {v!r}')
+                if val<gap and not shared and not q: warn.append(f'{kind}: tid falder i række {i}')
+                gap=val
+            if pos!=i and not shared and not q: warn.append(f'{kind}: placering {pos} i række {i}')
+            rows.append([pos,*c[1:-1],val])
+        if paren: rows.sort(key=lambda r:r[0])     # tallet i parentes er den rigtige placering, også når rækkerne er rodet sammen
+        if rows:
+            tables[kind]={'lead':lead,'rows':rows} if lead is not None else {'rows':rows}
+            if both: tables['stage']=json.loads(json.dumps(tables[kind]))
+    return posted,tables,warn
+def stage_type(tb):
+    """Holdtidskørsel kendes på holdlisten; enkeltstart gættes ud fra kort vindertid og få i samme tid."""
+    st=tb.get('stage')
+    if 'ttt' in tb or st and sum(r[0]==1 for r in st['rows'])>3: return 'TTT'
+    if not st or not st.get('lead'): return None
+    r=[x[3] for x in st['rows']]; same=sum(a==b for a,b in zip(r,r[1:]))/max(1,len(r)-1)
+    if st['lead']<80*60 and same<.5: return 'ITT'

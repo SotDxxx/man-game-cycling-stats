@@ -1,0 +1,66 @@
+"""Finder nye resultattråde og gemmer dem i data/results/<sæson>/<løb>.json.
+  python scripts/update.py                   daglig kørsel: forsiden af de tre delfora
+  python scripts/update.py --backfill 60     hent højst 60 ældre tråde og fortsæt, hvor sidste kørsel slap"""
+import argparse,datetime as D,glob,json,os,re,sys
+sys.path.insert(0,os.path.dirname(__file__))
+import fetch; from parse import parse,title,slug,stage_type
+def load(p,d): return json.load(open(p,encoding='utf-8')) if os.path.exists(p) else d
+def save(p,o):
+    os.makedirs(os.path.dirname(p) or '.',exist_ok=True)
+    json.dump(o,open(p,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
+cfg=load('config.json',{}); alias=load('aliases.json',{}); state=load('data/state.json',{'done':{},'cursor':{},'problems':{}})
+def season(tid):
+    s=[y for t,y in cfg['season_starts'] if tid>=t]; return max(s) if s else None
+def wanted(t):
+    if re.search(r'rankings? archive|at a glance|^pt rankings',t,re.I): return False
+    n,_=title(t); s=slug(alias['races'].get(n,n))
+    return not(cfg['only_races'] and s not in cfg['only_races'])
+def take(forum,tid,t):
+    name,st=title(t); name=alias['races'].get(name,name); y=season(tid)
+    if y is None: return False
+    posted,tables,warn=parse(fetch.thread(tid,force=str(tid) in state['done']))
+    if not {'stage','gc','ttt'}&set(tables):
+        state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']; return True
+    p=f'data/results/{y}/{slug(name)}.json'
+    race=load(p,{'name':name,'season':y,'cat':fetch.FORUMS[forum],'stages':{}})
+    for tb in tables.values():
+        for r in tb['rows']:
+            if len(r)==4: r[1]=alias['riders'].get(r[1],r[1]); r[2]=alias['teams'].get(r[2],r[2])
+            else: r[1]=alias['teams'].get(r[1],r[1])
+    key='1' if st is None else str(st)
+    old=race['stages'].get(key)
+    if old and old['tid']!=tid: warn.append(f'etape {key} findes allerede fra tråd {old["tid"]}')
+    race['oneday']=st is None
+    race['stages'][key]={'tid':tid,'posted':posted,'type':stage_type(tables),'tables':tables}
+    save(p,race); state['done'].setdefault(str(tid),D.date.today().isoformat())
+    if warn: state['problems'][str(tid)]=[t,*warn]
+    else: state['problems'].pop(str(tid),None)
+    print('gemt',tid,t,'|',len(tables),'tabeller',*warn[:3],f'(+{len(warn)-3} advarsler)' if len(warn)>3 else '',sep='  '); return True
+def recent(tid):
+    d=state['done'].get(str(tid)); return d and (D.date.today()-D.date.fromisoformat(d)).days<cfg['recheck_days'] and tid in newest
+if __name__=='__main__':
+    a=argparse.ArgumentParser(); a.add_argument('--backfill',type=int,default=0); a=a.parse_args()
+    if state.get('scope')!=cfg['only_races']: state['scope']=cfg['only_races']; state['cursor']={}   # nyt udvalg: begynd forfra
+    n=0; newest=set(); limit=a.backfill or cfg['daily_max_threads']
+    for f in cfg['forums']:
+        row=state['cursor'].get(str(f),0) if a.backfill else 0; empty=0
+        while n<limit:
+            L=[q for q in fetch.listing(f,row) if wanted(q[1])and season(q[0])]
+            if not a.backfill and row==0: newest={t for t,_ in L}
+            new=[q for q in L if str(q[0]) not in state['done'] and str(q[0]) not in state['problems']]
+            again=[q for q in L if q not in new and recent(q[0])] if not a.backfill else []
+            full=True
+            for t,ti in new+again:
+                if n>=limit: full=False; break
+                n+=bool(take(f,t,ti))
+            save('data/state.json',state)
+            if not full: break
+            if a.backfill:
+                row+=20; empty=0 if L else empty+1; state['cursor'][str(f)]=max(0,row-20)
+                if empty>=6: break
+            elif not new or row>=60: break
+            else: row+=20
+        save('data/state.json',state)
+    # Månedligt livstegn, så GitHub ikke slår den daglige kørsel fra mellem to sæsoner.
+    open('data/last-run.txt','w').write(D.date.today().strftime('%Y-%m'))
+    print(n,'tråde behandlet,',len(state['problems']),'til gennemsyn')
