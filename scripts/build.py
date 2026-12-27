@@ -206,11 +206,10 @@ def stat(r):
         if x[7]!='TTT': q[1]+=x[3]==1; q[2]+=x[3]<=3; q[3]+=x[3]<=10
     return by
 races.sort(key=lambda r:r['log'][-1][-1],reverse=True)
-nxt={}
+nxt=[]                                     # de fem næste løb i kalenderen, uanset kategori
 if CAL:
-    y=max(CAL); DV={'GT':'PT','Monument':'PT','PT':'PT','PTHC':'PT','PCT GTM':'PCT','HC':'PCT','C1':'PCT','CT GTM':'CT','C2':'CT'}
-    for k,r in sorted(CAL[y].items(),key=lambda q:q[1].get('date',[99])):
-        if (y,k) not in USED and len(L:=nxt.setdefault(DV[r['cls']],[]))<3: L.append([r['name'],r['nat'],r['cls'],r.get('date'),r['stages']])
+    y=max(CAL); left=[r for k,r in CAL[y].items() if (y,k) not in USED]
+    nxt=[[r['name'],r['nat'],r['cls'],r.get('date'),r['stages']] for r in sorted(left,key=lambda r:r.get('date') or [99])[:5]]
 dump('index.json',{'next':nxt,'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'races':races,
  'riders':sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat')] for k,r in riders.items()],key=lambda x:x[1]),
  'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc']] for k,t in teams.items()],key=lambda x:x[1].lower())})
