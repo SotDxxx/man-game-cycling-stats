@@ -11,6 +11,7 @@ REF={}
 for p in glob.glob('data/ref/2*.json'):
     r=json.load(open(p,encoding='utf-8')); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
 NONE={'r':{},'t':{}}
+SER=json.load(open('data/ref/race-names.json')); line=lambda k:SER.get(k,k)      # samme løb under et andet navn i en anden sæson
 CAL={int(p[-9:-5]):{slug(r['name']):r for r in json.load(open(p,encoding='utf-8'))} for p in glob.glob('data/ref/calendar-*.json')}
 PUBLIC=[]                                  # 'Data notes' på siden: fejl i forummets egne opslag, og hvad siden gør ved dem
 for y,c in CAL.items():
@@ -236,7 +237,7 @@ for R in map(clean,files):
         return who(T['stage']['rows'][0]) if 'stage' in T else [None]*4
     log=[[n,when[id(s)],*win(s),s['type'],s['posted'],s['tid']] for n,s in S]
     CALID[(y,ck)]=rid
-    races.append({'id':rid,'key':ck or sl,'name':R['name'],'season':y,'cat':cat,'nat':plan and plan['nat'],'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':done,'of':want,'from':when[id(S[0][1] if S else final)],'to':when[id(last)],'posted':last['posted'],
+    races.append({'id':rid,'key':ck or sl,'line':line(ck or sl),'name':R['name'],'season':y,'cat':cat,'nat':plan and plan['nat'],'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':done,'of':want,'from':when[id(S[0][1] if S else final)],'to':when[id(last)],'posted':last['posted'],
       'gc':log[0][2:6] if one else head('gc'),'points':head('points'),'kom':head('kom'),'youth':head('youth'),'teams':(lambda t:[t,teams[tid(t)].get('nat')])(fin['teams']['rows'][0][1]) if 'teams' in fin else None,'wild':wild,'scale':(ct if S and S[0][1]['type']=='TTT' else cd) if one else cs,'log':log})
     dump(f'races/{rid}.json',{**races[-1],'riders':[[k,riders[k]['name'],iso(k)] for k in ri],'teamlist':[[k,teams[k]['name'],teams[k].get('nat'),k in wild] for k in ti],'stages':stages})
 
@@ -261,7 +262,7 @@ def stat(r):
     return by
 races.sort(key=lambda r:r['log'][-1][-1] if r['log'] else 0,reverse=True)
 # index.json er lille og hentes altid; ryttere.json (stor) kun når en side skal bruge den.
-cal={y:[[r['name'],r['nat'],r['cls'],r.get('date'),r['stages'],k,PROF.get(y,{}).get(k,{}).get('n',0),CALID.get((y,k))] for k,r in sorted(c.items(),key=lambda q:q[1].get('date') or [99])] for y,c in CAL.items() if y>=max(r['season'] for r in races) or any(r['season']==y for r in races)}
+cal={y:[[r['name'],r['nat'],r['cls'],r.get('date'),r['stages'],k,PROF.get(y,{}).get(k,{}).get('n',0),CALID.get((y,k)),line(k)] for k,r in sorted(c.items(),key=lambda q:q[1].get('date') or [99])] for y,c in CAL.items() if y>=max(r['season'] for r in races) or any(r['season']==y for r in races)}
 # Et holds historik følger manageren: hvert hold kobles til højst ét hold i en tidligere sæson. Udviklingshold og andre hold holdes adskilt.
 LINE={}; taken=set()
 for k,t in sorted(teams.items(),key=lambda q:-q[1]['season']):

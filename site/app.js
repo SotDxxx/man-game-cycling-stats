@@ -47,7 +47,7 @@ const abar=(I,y,f)=>ybar(I,y,f).replace('</nav>',`<a href="#${f('all')}"${y=='al
 const ybar=(I,y,f)=>`<nav class="years" aria-label="Season" style="margin-bottom:12px">${seasons(I).map(s=>`<a href="#${f(s)}"${s==y?' aria-current="page"':''}>${s}</a>`).join('')}</nav>`;
 const V={
 preview(I,y,k){const c=I.cal[y]?.find(x=>x[5]==k);if(!c)return V.none();if(c[7]){location.replace('#race--'+c[7]);return}const n=[...c.slice(0,5),y,k,c[6]];
-  page(`${n[0]} ${n[5]}`,`${n[2]}${n[4]?` &nbsp; ${n[4]} stages`:''}${n[3]?` &nbsp; ${cd(n[3])}`:''}`,`<p>This race has not been ridden yet. Results appear here automatically.</p><section><h2>${n[7]>1?'Stage profiles':'Race profile'}</h2><div class="profs">${Array.from({length:n[7]},(_,i)=>`<figure>${pimg(y,k,i+1,`Profile${n[7]>1?', stage '+(i+1):''}`)}${n[7]>1?`<figcaption>Stage ${i+1}</figcaption>`:''}</figure>`).join('')}</div></section>`);main.querySelector('h1').insertAdjacentHTML('afterbegin',F(n[1]))},
+  page(`${n[0]} ${n[5]}`,`${n[2]}${n[4]?` &nbsp; ${n[4]} stages`:''}${n[3]?` &nbsp; ${cd(n[3])}`:''}`,`${eds(I,c[8],y)}<p>This race has not been ridden yet. Results appear here automatically.</p><section><h2>${n[7]>1?'Stage profiles':'Race profile'}</h2><div class="profs">${Array.from({length:n[7]},(_,i)=>`<figure>${pimg(y,k,i+1,`Profile${n[7]>1?', stage '+(i+1):''}`)}${n[7]>1?`<figcaption>Stage ${i+1}</figcaption>`:''}</figure>`).join('')}</div></section>`);main.querySelector('h1').insertAdjacentHTML('afterbegin',F(n[1]))},
 rankings(I,d='PT',yy){const all=d=='ALL';if(!all&&!DIV[d])return V.none();const y=pickA(I,yy),at1=y=='all',st=I.rk??={by:'p',p:'',team:'',nat:''};
   const TT=teamsAt(I,y,all?'':d).filter(t=>t[7]),RR=I.riders.map(r=>[r,at(r,y,all?'':d)]).filter(x=>x[1]?.[9]&&x[1][7]).sort((a,b)=>b[1][7]-a[1][7]||a[0][1].localeCompare(b[0][1])).map((x,i,A)=>[...x,i&&A[i-1][1][7]==x[1][7]?0:i+1]);
   let last=0;for(const x of RR)x[2]=last=x[2]||last;
@@ -143,7 +143,7 @@ async rider(I,k,view='overview',year){const r=(await get(`riders/${crc(k)%I.rb}.
   if(view=='statistics'){const C=[...new Set(R0.map(x=>race(x[0]).cat))];const line=(n,L)=>{const D=L.filter(x=>x[3]!='DNF'&&x[7]!='TTT'&&(typeof x[1]=='number'||x[1]=='day'||x[1]=='gc'));return[n,L.filter(x=>x[3]!='DNF'&&(typeof x[1]=='number'||x[1]=='day')).length,D.filter(x=>x[3]==1).length,D.filter(x=>x[3]<=3).length,D.filter(x=>x[3]<=10).length,num(tot(L.filter(x=>!wild(x))))||0]};
     const H=[['Days','n'],['Wins','n'],['Top 3','n'],['Top 10','n'],['MG Points','n']];
     head(`<div class="half"><section><h2>Per season</h2>${tbl([['Season'],...H],[...Y.map(y=>line(y,R0.filter(x=>x[0].startsWith(y)))),line('All time',R0).map(v=>`<b>${v}</b>`)])}</section><section><h2>Per race class</h2>${tbl([['Class'],...H],C.map(c=>line(c,R0.filter(x=>race(x[0]).cat==c))))}</section></div>`);return flag()}
-  const G=new Map();for(const x of R0)if(x[3]<=20&&x[7]!='TTT'&&x[1]!='teams'){const m=race(x[0]),g=[x[3],m.name,kindOf(x)].join('|');G.has(g)?G.get(g).n++:G.set(g,{x,m,n:1,Y:new Set,kd:kindOf(x),w:x[8]||0});const q=G.get(g);q.Y.add("'"+x[0].slice(2,4));q.w=Math.max(q.w,x[8]||0)}
+  const G=new Map();for(const x of R0)if(x[3]<=20&&x[7]!='TTT'&&x[1]!='teams'){const m=race(x[0]),g=[x[3],m.line,kindOf(x)].join('|');G.has(g)?G.get(g).n++:G.set(g,{x,m,n:1,Y:new Set,kd:kindOf(x),w:x[8]||0});const q=G.get(g);q.Y.add("'"+x[0].slice(2,4));q.w=Math.max(q.w,x[8]||0)}
   const top=[...G.values()].sort((a,b)=>b.w-a.w||a.x[3]-b.x[3]).slice(0,10);
   const paid=R0.filter(x=>!wild(x)&&x[8]),SP=[['One-day races',x=>x[1]=='day'&&!x[7]],['GC and jerseys',x=>['gc','teams','points','kom','youth'].includes(x[1])],['Stages',x=>typeof x[1]=='number'&&!x[7]],['Time trials',x=>x[7]]].map(([n,f])=>[n,tot(paid.filter(f))]),mx=Math.max(...SP.map(x=>x[1]),1);
   const place=(y,d)=>I.riders.filter(q=>{const e=q[2].find(s=>s[0]==y);return e&&e[9]==d&&e[7]>me.find(s=>s[0]==y)[7]}).length+1;
@@ -191,7 +191,7 @@ async race(I,id,st,kind){
   const i=st=='end'?S.length-1:st?S.findIndex(s=>'stage-'+s.n==st):-1;if(st&&i<0)return V.none();
   const opt=`<select id="pick" aria-label="Choose stage"><option value="#race--${id}">Overview</option>${S.map((s,j)=>`<option value="#race--${id}--stage-${s.n}"${j==i?' selected':''}>${stg(0,s.n)}${s.type?' ('+s.type+')':''}: ${esc((l=>l?.[3]||l?.[4]||'')(D.log[j]))}</option>`).join('')}</select>`;
   const nav=(j,t)=>`<a class="${S[j]?'':'off'}" aria-label="${t.includes('Next')?'Next':'Previous'} stage" href="${S[j]?`#race--${id}--stage-${S[j].n}${kind&&kind!='stage'?'--'+kind:''}`:'#'}">${t}</a>`;
-  const bar=m.oneday?'':`<div class="bar">${st?nav(i-1,'‹<span class="t">&nbsp;Previous</span>'):''}${opt}${st?nav(i+1,'<span class="t">Next&nbsp;</span>›'):''}</div>`;
+  const bar=eds(I,m.line,m.season)+(m.oneday?'':`<div class="bar">${st?nav(i-1,'‹<span class="t">&nbsp;Previous</span>'):''}${opt}${st?nav(i+1,'<span class="t">Next&nbsp;</span>›'):''}</div>`);
   const state=m.oneday?'One-day race':m.done?`Final results, ${S.length} stages`:`After ${S.length}${m.of?' of '+m.of:''} stages`;
   if(!st){
     page(`${m.name} ${m.season}`,`<span class="now">${m.cat}</span> &nbsp; ${state}`,`${bar}<section><h2>Gap to the race leader, final top five</h2><div class="chart" id="ch"></div><p class="note">Minutes behind the leader after each stage. The line at the top is the leader's jersey.</p></section>
@@ -227,7 +227,9 @@ async race(I,id,st,kind){
 none(){if(!fresh)throw Error('maybe outdated');page('Page not found','','<p>There is nothing at this address. <a href="#races">See all races</a> or use the search.</p>')}
 };
 const leaders=f=>`<table><tbody>${['gc','points','kom','youth','teams'].filter(k=>f[k]).map(k=>`<tr><td>${J(k,f.id)}${NAME[k]}</td><td>${k=='teams'?T(tk(f.teams[0],f.season),...f.teams):f[k][0]?R(f[k][0],f[k][1],f[k][3]):T(tk(f[k][2],f.season),f[k][2],f[k][3])}</td></tr>`).join('')}</tbody></table>`;
-const editions=(I,m)=>{const E=I.races.filter(r=>r.key==m.key).sort((a,b)=>b.season-a.season);return E.length>1?`<section><h2>Editions</h2>${tbl([['Season'],['Winner']],E.map(r=>[`<a href="#race--${r.id}">${r.season}</a>`,r.gc?winner([0,0,...r.gc.slice(0,3),r.gc[3]],r.season):'']))}</section>`:''};
+const eds=(I,ln,y)=>{const E=new Map(I.races.filter(r=>r.line==ln).map(r=>[r.season,'race--'+r.id]));for(const q in I.cal)for(const c of I.cal[q])if(c[8]==ln&&!E.has(+q))E.set(+q,`preview--${q}--${c[5]}`);
+  return E.size>1?`<nav class="years" aria-label="Edition" style="margin-bottom:12px">${[...E].sort((a,b)=>b[0]-a[0]).map(([s,h])=>`<a href="#${h}"${s==y?' aria-current="page"':''}>${s}</a>`).join('')}</nav>`:''};
+const editions=(I,m)=>{const E=I.races.filter(r=>r.line==m.line).sort((a,b)=>b.season-a.season);return E.length>1?`<section><h2>Editions</h2>${tbl([['Season'],['Winner']],E.map(r=>[`<a href="#race--${r.id}">${r.season}</a>`,r.gc?winner([0,0,...r.gc.slice(0,3),r.gc[3]],r.season):'']))}</section>`:''};
 const teamsBlock=D=>`<section><h2>Teams (${D.teamlist.length})</h2><ul class="teams">${[...D.teamlist].sort((a,b)=>a[3]-b[3]||a[1].localeCompare(b[1])).map(t=>`<li>${T(...t)}</li>`).join('')}</ul>${D.wild.length?`<p class="note">${WC} Wildcard: a guest team from a lower division. Its MG Points, shown in yellow, are not counted.</p>`:''}</section>`;
 let ro;
 function chart(D){
