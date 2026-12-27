@@ -1,7 +1,8 @@
 {
 const $=s=>document.querySelector(s),main=$('#main'),cache={};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const get=p=>cache[p]??=fetch('data/'+p).then(r=>{if(!r.ok)throw Error(p);return r.json()}).catch(e=>{delete cache[p];throw e});
+let ver='',fresh=false;const wipe=()=>{for(const k in cache)delete cache[k];ver=''}; // oversigten hentes altid frisk; resten mærkes med dens version, så gammelt og nyt aldrig blandes
+const get=p=>cache[p]??=(p=='index.json'?fetch('data/'+p,{cache:'no-cache'}):fetch(`data/${p}?v=${ver}`)).then(r=>{if(!r.ok)throw Error(p);return r.json()}).catch(e=>{delete cache[p];throw e});
 const slug=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ø/gi,'o').replace(/ł/gi,'l').replace(/æ/gi,'ae').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-');
 const crc=s=>{let c=-1;for(const b of new TextEncoder().encode(s)){c^=b;for(let i=0;i<8;i++)c=c>>>1^(c&1?0xEDB88320:0)}return(c^-1)>>>0};
 const two=n=>String(n).padStart(2,'0');
@@ -28,6 +29,8 @@ const stg=(r,n)=>n=='day'?'Result':n=='final'?'Final result':n==0?'Prologue':typ
 const link=(id,n)=>`#race--${id}`+(n=='day'?'--stage-1':typeof n=='number'?`--stage-${n}`:n=='final'?'':`--end--${n}`);
 const num=v=>v?v.toLocaleString('en-GB'):'',wcp=v=>v?`<span class="wp" ${TIP}>${num(v)}</span>`:'';
 const DIV={PT:'Pro Tour',PCT:'Pro Continental Tour',CT:'Continental Tour',DEV:'Development teams'};
+const MG=m=>String(m||'').split(' & ').filter(Boolean).map(n=>`<a href="#manager--${esc(mk(n))}">${esc(n)}</a>`).join(' & '),mk=n=>slug(n).replace(/^-|-$/g,'')||encodeURIComponent(n);
+const boss=(t,k)=>String(t[8]||'').split(' & ').some(n=>n&&mk(n)==k);
 const rname=(I,id)=>I.races.find(r=>r.id==id)?.name||id;
 const best=(I,y,i)=>I.riders.map(r=>[r,r[2].find(s=>s[0]==y)]).filter(x=>x[1]&&x[1][i]).sort((a,b)=>b[1][i]-a[1][i]||b[1][3]-a[1][3]||b[1][4]-a[1][4]);
 
@@ -87,12 +90,37 @@ teams(I,yy){const y=pick(I,yy),st=I.tflt??={q:'',m:'',div:'',nat:'',w:'',p:'',by
   const draw=()=>{const cl=v=>slug(v).replace(/^-|-$/g,''),v=t=>st.by=='div'?O.indexOf(t.div):t[st.by];
     const M=L.filter(t=>t.key.includes(cl(st.q))&&t.mk.includes(cl(st.m))&&(!st.div||t.div==st.div)&&(!st.nat||t.nat==st.nat)&&t.w>=(+st.w||0)&&t.p>=(+st.p||0)).sort((a,b)=>(typeof v(a)=='string'?v(a).localeCompare(v(b)):v(a)-v(b))*st.dir||b.p-a.p||a.name.localeCompare(b.name));
     $('#cnt').textContent=`${M.length} of ${L.length} teams, season ${y}`;
-    $('#list').innerHTML=`<table class="fix"><thead><tr><th class="p">#</th>${C.map(([i,t,c])=>`<th class="${c}"${st.by==i?` aria-sort="${st.dir<0?'descending':'ascending'}"`:''}><button type="button" data-by="${i}">${t}${st.by==i?st.dir<0?' ▼':' ▲':''}</button></th>`).join('')}</tr></thead><tbody>${M.map((t,i)=>`<tr><td class="p s">${i+1}</td><td>${T(t.k,t.name,t.nat)}<small>${esc(t.man)}</small></td><td class="hide">${esc(t.man)}</td><td>${t.div}</td><td class="n hide">${t.r}</td><td class="n">${t.w||''}</td><td class="n hide">${t.t10||''}</td><td class="n">${num(t.p)||0}</td></tr>`).join('')}</tbody></table>${M.length?'':'<p>No teams match. Loosen or reset the filters.</p>'}`};
+    $('#list').innerHTML=`<table class="fix"><thead><tr><th class="p">#</th>${C.map(([i,t,c])=>`<th class="${c}"${st.by==i?` aria-sort="${st.dir<0?'descending':'ascending'}"`:''}><button type="button" data-by="${i}">${t}${st.by==i?st.dir<0?' ▼':' ▲':''}</button></th>`).join('')}</tr></thead><tbody>${M.map((t,i)=>`<tr><td class="p s">${i+1}</td><td>${T(t.k,t.name,t.nat)}<small>${esc(t.man)}</small></td><td class="hide">${MG(t.man)}</td><td>${t.div}</td><td class="n hide">${t.r}</td><td class="n">${t.w||''}</td><td class="n hide">${t.t10||''}</td><td class="n">${num(t.p)||0}</td></tr>`).join('')}</tbody></table>${M.length?'':'<p>No teams match. Loosen or reset the filters.</p>'}`};
   $('#tflt').oninput=e=>{st[e.target.id.slice(2)]=e.target.value;draw()};$('#tflt').onsubmit=e=>e.preventDefault();$('#t-reset').onclick=()=>{I.tflt=null;V.teams(I,y)};
   $('#list').onclick=e=>{const b=e.target.closest('[data-by]');if(!b)return;const i=b.dataset.by;st.dir=st.by==i?-st.dir:['name','man','div'].includes(i)?1:-1;st.by=i;draw();main.querySelector(`[data-by=${i}]`).focus()};
   draw()},
 stats(I,yy){const y=pick(I,yy),B=(t,i)=>`<section><h2>${t}</h2>${tbl([['#','p'],['Rider'],['Team','hide'],['','n']],best(I,y,i).slice(0,20).map(([r,s],k)=>[k+1,R(r[0],r[1],r[3])+`<small>${esc(s[5])}</small>`,T(s[6],s[5]),s[i]]))}</section>`;
   page('Statistics',`Season ${y}. Stage results and final general classifications both count.`,`${ybar(I,y,s=>'stats--'+s)}<div class="half">${B('Most wins',2)}${B('Most top-3 places',3)}${B('Most top-10 places',4)}<section><h2>Teams by wins</h2>${tbl([['#','p'],['Team'],['Wins','n'],['Top 10','n']],I.teams.filter(t=>t[2]==y).sort((a,b)=>b[4]-a[4]||b[6]-a[6]).slice(0,20).map((t,i)=>[i+1,T(t[0],t[1],t[9]),t[4],t[6]]))}</section></div>`)},
+managers(I){const st=I.mflt??={q:'',by:'p',dir:-1},M={};
+  for(const t of I.teams)for(const n of String(t[8]||'').split(' & ').filter(Boolean)){const m=M[mk(n)]??={k:mk(n),name:n,T:[],p:0,w:0,t10:0};m.T.push(t);m.p+=t[10];m.w+=t[4];m.t10+=t[6]}
+  const L=Object.values(M);for(const m of L){m.T.sort((a,b)=>b[2]-a[2]);m.team=m.T[0][1];m.s=new Set(m.T.map(t=>t[2])).size}
+  page('Managers','All seasons on this site together. Co-managed teams count for each manager.',`<form class="flt" id="mf"><label class="wide">Manager or team<input id="m-q" type="search" placeholder="Name" autocomplete="off" value="${esc(st.q)}"></label></form><p class="note" id="cnt" aria-live="polite"></p><div id="list"></div>`,'plain');
+  const C=[['name','Manager',''],['team','Latest team','hide'],['s','Seasons','n hide'],['w','Wins','n'],['t10','Top 10','n hide'],['p','MG Points','n']];
+  const draw=()=>{const q=mk(st.q||' ').replace('%20',''),X=L.filter(m=>!st.q||m.k.includes(q)||m.T.some(t=>slug(t[1]).includes(q))).sort((a,b)=>(typeof a[st.by]=='string'?a[st.by].localeCompare(b[st.by]):a[st.by]-b[st.by])*st.dir||b.p-a.p);
+    $('#cnt').textContent=`${X.length} of ${L.length} managers`;
+    $('#list').innerHTML=`<table><thead><tr><th class="p">#</th>${C.map(([i,t,c])=>`<th class="${c}"${st.by==i?` aria-sort="${st.dir<0?'descending':'ascending'}"`:''}><button type="button" data-by="${i}">${t}${st.by==i?st.dir<0?' ▼':' ▲':''}</button></th>`).join('')}</tr></thead><tbody>${X.map((m,i)=>`<tr><td class="p s">${i+1}</td><td>${MG(m.name)}<small>${esc(m.team)}</small></td><td class="hide">${T(m.T[0][0],m.team,m.T[0][9])}</td><td class="n hide">${m.s}</td><td class="n">${m.w||''}</td><td class="n hide">${m.t10||''}</td><td class="n">${num(m.p)||0}</td></tr>`).join('')}</tbody></table>${X.length?'':'<p>No managers match.</p>'}`};
+  $('#mf').oninput=e=>{st.q=e.target.value;draw()};$('#mf').onsubmit=e=>e.preventDefault();
+  $('#list').onclick=e=>{const b=e.target.closest('[data-by]');if(!b)return;const i=b.dataset.by;st.dir=st.by==i?-st.dir:i=='name'||i=='team'?1:-1;st.by=i;draw();main.querySelector(`[data-by=${i}]`).focus()};
+  draw()},
+async manager(I,k){const L=I.teams.filter(t=>boss(t,k)).sort((a,b)=>b[2]-a[2]);if(!L.length)return V.none();
+  const name=String(L[0][8]).split(' & ').find(n=>mk(n)==k),D=await Promise.all(L.map(async t=>(await get(`teams/${crc(t[0])%I.tb}.json`))[t[0]])),race=id=>I.races.find(r=>r.id==id),sum=i=>L.reduce((a,t)=>a+t[i],0);
+  const pos=t=>t[7]?rank(I,t[2],t[7]).findIndex(x=>x[0]==t[0])+1:0,Q={};
+  D.forEach((t,i)=>t.riders.forEach(r=>{const q=Q[r[0]]??={r,d:0,w:0,p:0,y:[]};q.d+=r[2];q.w+=r[3];q.p+=r[7];q.y.push(L[i][2])}));
+  const O=['GT','Monument','PT','PTHC','PCT GTM','HC','C1','CT GTM','C2HC','C2'],cls=id=>{const m=race(id);return I.cal[m.season]?.find(c=>c[7]==id)?.[2]||m.cat},kd=x=>x[1]=='gc'||x[1]=='day'?0:typeof x[1]=='number'?1:2;
+  const W=D.flatMap((t,i)=>t.res.filter(x=>x[3]==1&&kd(x)<2).map(x=>({x,t:L[i],r:t.riders.find(q=>q[0]==x[4]),c:cls(x[0])}))).sort((a,b)=>kd(a.x)-kd(b.x)||O.indexOf(a.c)-O.indexOf(b.c)||(a.x[2]<b.x[2]?1:-1));
+  page(name,`<span class="now">Manager</span> &nbsp; ${T(L[0][0],L[0][1],L[0][9])}`,`<div class="key" style="margin-top:14px">${[['MG Points',num(sum(10))||0],['Wins',sum(4)],['Top 3',sum(5)],['Top 10',sum(6)],['Seasons',new Set(L.map(t=>t[2])).size]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>
+  <section><h2>Teams</h2>${tbl([['Season'],['Team'],['Division','hide'],['Rank','n'],['MG Points','n'],['Wins','n'],['Top 10','n hide']],L.map(t=>[t[2],T(t[0],t[1],t[9])+(String(t[8]).includes(' & ')?`<br><span class="s">with ${MG(String(t[8]).split(' & ').filter(n=>mk(n)!=k).join(' & '))}</span>`:''),t[7]||'–',pos(t)?`${pos(t)} <span class="s">${t[7]}</span>`:'–',num(t[10])||0,t[4]||0,t[6]||0]))}</section>
+  <div class="half"><section><h2>Best riders</h2>${tbl([['#','p'],['Rider'],['Seasons','hide'],['Wins','n'],['MG Points','n']],Object.values(Q).sort((a,b)=>b.p-a.p||b.w-a.w).slice(0,20).map((q,i)=>[i+1,R(q.r[0],q.r[1],q.r[6]),[...q.y].reverse().join(', '),q.w||'',num(q.p)||0]))}</section>
+  <section><h2>Biggest wins</h2>${W.length?tbl([['Season'],['Race'],['Rider']],W.slice(0,20).map(({x,t,r,c})=>[t[2],`<a href="${link(x[0],x[1])}">${esc(rname(I,x[0]))}${x[1]=='day'?'':x[1]=='gc'?' GC':', '+stg(0,x[1]).toLowerCase()}</a> <span class="s">(${c})</span>`,x[4]?R(x[4],x[5],r?.[6]):'Team time trial'])):'<p class="s">No wins yet.</p>'}</section></div>`,'plain')},
+async notes(I,yy){const y=pick(I,yy),N=(await get('notes.json')).filter(n=>n[1]==y),by=new Map();for(const n of N)by.has(n[0])?by.get(n[0]).push(n):by.set(n[0],[n]);
+  const G=[...by].map(([id,L])=>[I.races.find(r=>r.id==id),L]).filter(x=>x[0]).sort((a,b)=>a[0].from<b[0].from?1:-1);
+  page('Data notes','Where the results posted on the forum are incomplete or do not add up',`${ybar(I,y,s=>'notes--'+s)}<p class="note">Every new post is checked automatically. Nothing is corrected by hand: the results are shown as posted unless a note says otherwise.</p>
+  ${G.length?`<table><thead><tr><th style="min-width:92px">Race</th><th class="hide">Type</th><th>What we found</th><th class="n">Post</th></tr></thead><tbody>${G.map(([m,L])=>L.sort((a,b)=>a[2]-b[2]).map((n,i)=>`<tr><td>${i?'':F(m.nat)+`<a href="#race--${m.id}">${esc(m.name)}</a>`}${n[2]!=null&&!m.oneday?`${i?'':'<br>'}<a href="#race--${m.id}--stage-${n[2]}" class="s">${stg(0,+n[2])}</a>`:''}</td><td class="hide s">${n[4]}</td><td>${esc(n[5])}</td><td class="n">${n[3]?`<a href="https://pcmdaily.com/forum/viewthread.php?thread_id=${n[3]}">Forum</a>`:''}</td></tr>`).join('')).join('')}</tbody></table>`:'<p>No notes for this season.</p>'}`,'plain')},
 async rider(I,k,view='overview',year){const r=(await get(`riders/${crc(k)%I.rb}.json`))[k];if(!r)return V.none();
   const entry=I.riders.find(x=>x[0]==k),me=entry[2],sum=i=>me.reduce((a,s)=>a+s[i],0),R0=r.res,Y=[...new Set(R0.map(x=>x[0].slice(0,4)))].sort().reverse();
   const race=id=>I.races.find(q=>q.id==id),wild=x=>race(x[0]).wild.includes(x[6]),P=x=>wild(x)?wcp(x[8]):num(x[8]),tot=L=>L.reduce((a,x)=>a+(x[8]||0),0);
@@ -131,9 +159,9 @@ async rider(I,k,view='overview',year){const r=(await get(`riders/${crc(k)%I.rb}.
   <section><h2>Key statistics</h2><dl>${[['Race days',sum(1)],['Wins',sum(2)],['Top 3',sum(3)],['Top 10',sum(4)],['Grand Tour starts',new Set(R0.filter(x=>/giro-d-italia|tour-de-france|vuelta-a-espana/.test(x[0])).map(x=>x[0])).size],['Races not finished',new Set(R0.filter(x=>x[3]=='DNF').map(x=>x[0])).size]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></section></aside></div>`);flag();
   main.querySelector('.sort').onclick=e=>{const b=e.target.closest('button');if(!b)return;main.querySelectorAll('.sort button').forEach(q=>q.toggleAttribute('aria-pressed',q==b));b.setAttribute('aria-pressed','true');$('#log').innerHTML=SORT[b.dataset.s][1]()}},
 async team(I,k){const me=I.teams.find(t=>t[0]==k);if(!me)return V.none();const t=(await get(`teams/${crc(k)%I.tb}.json`))[k];
-  const M=t.managers?.length?`Manager: <b>${esc(t.managers.join(' & '))}</b>${t.since?`, since ${+t.since}`:''}`:'';
+  const M=t.managers?.length?`Manager: <b>${MG(t.managers.join(' & '))}</b>${t.since?`, since ${+t.since}`:''}`:'';
   const race=id=>I.races.find(r=>r.id==id),wild=id=>race(id).wild.includes(k),pl=rank(I,t.season,t.div).findIndex(x=>x[0]==k)+1;
-  const hist=I.teams.filter(x=>x[0]==k||x[8]&&x[8]==me[8]).sort((a,b)=>b[2]-a[2]); // historikken følger manageren
+  const hist=I.teams.filter(x=>x[0]==k||t.managers?.some(n=>boss(x,mk(n)))).sort((a,b)=>b[2]-a[2]); // historikken følger manageren
   const H=['GC / one-day','Stages','Leader days','Points + KOM','Youth','Team class.'],sum=L=>H.map((_,i)=>L.reduce((a,r)=>a+r[4+i],0)),all=v=>v.reduce((a,b)=>a+b,0);
   const nums=(v,w)=>[...v,all(v)].map((x,i)=>`<td class="n${i==H.length?' sum':''}">${w?wcp(x):num(x)||(i==H.length?0:'')}</td>`).join('');
   const T0=sum(t.races.filter(r=>!wild(r[0])).flatMap(r=>r[1])),W0=sum(t.races.filter(r=>wild(r[0])).flatMap(r=>r[1]));
@@ -186,7 +214,7 @@ async race(I,id,st,kind){
   }
   main.querySelector('h1').insertAdjacentHTML('afterbegin',F(m.nat));
   if($('#pick'))$('#pick').onchange=e=>location.hash=e.target.value},
-none(){page('Page not found','','<p>There is nothing at this address. <a href="#races">See all races</a> or use the search.</p>')}
+none(){if(!fresh)throw Error('maybe outdated');page('Page not found','','<p>There is nothing at this address. <a href="#races">See all races</a> or use the search.</p>')}
 };
 const leaders=f=>`<table><tbody>${['gc','points','kom','youth','teams'].filter(k=>f[k]).map(k=>`<tr><td>${J(k,f.id)}${NAME[k]}</td><td>${k=='teams'?T(tk(f.teams[0],f.season),...f.teams):f[k][0]?R(f[k][0],f[k][1],f[k][3]):T(tk(f[k][2],f.season),f[k][2],f[k][3])}</td></tr>`).join('')}</tbody></table>`;
 const editions=(I,m)=>{const E=I.races.filter(r=>r.key==m.key).sort((a,b)=>b.season-a.season);return E.length>1?`<section><h2>Editions</h2>${tbl([['Season'],['Winner']],E.map(r=>[`<a href="#race--${r.id}">${r.season}</a>`,r.gc?winner([0,0,...r.gc.slice(0,3),r.gc[3]],r.season):'']))}</section>`:''};
@@ -210,17 +238,17 @@ function chart(D){
   ro=new ResizeObserver(draw);ro.observe(box)
 }
 let turn=0;
-async function go(){
+async function go(again){fresh=!!again;
   const me=++turn,[v,...a]=(decodeURIComponent(location.hash.slice(1))||'home').split('--');ro?.disconnect();$('#hits').hidden=true;
   document.querySelectorAll('header nav a').forEach(l=>l.toggleAttribute('aria-current',l.hash.slice(1).startsWith(v.replace(/s$/,''))));
-  try{const I=await get('index.json');if(me!=turn)return;FL=I.flags;$('#built').textContent='Updated '+day(I.built.slice(0,10));if(['riders','rankings','stats','rider'].includes(v))I.riders??=await get('riders.json');if(me!=turn)return;await(Object.hasOwn(V,v)?V[v]:V.none)(I,...a)}
-  catch(e){console.error(e);main.innerHTML='<p class="wrap" style="padding-top:24px">The results could not be loaded. Reload the page to try again.</p>'}
+  try{const I=await get('index.json');if(me!=turn)return;ver=encodeURIComponent(I.built);FL=I.flags;$('#built').textContent='Updated '+day(I.built.slice(0,10));if(['riders','rankings','stats','rider'].includes(v))I.riders??=await get('riders.json');if(me!=turn)return;await(Object.hasOwn(V,v)?V[v]:V.none)(I,...a)}
+  catch(e){if(me!=turn)return;if(!again){wipe();return go(true)}console.error(e);main.innerHTML='<p class="wrap" style="padding-top:24px">The results could not be loaded. Reload the page to try again.</p>'}
 }
 let prev='';
 addEventListener('hashchange',()=>{const r=location.hash.split('--').slice(0,2).join();go().then(()=>{if(r!=prev||!r.startsWith('#race'))scrollTo(0,0);prev=r})});
 const find=$('#find'),hits=$('#hits');let sel=-1;
 find.oninput=async()=>{const q=slug(find.value).replace(/^-|-$/g,''),I=await get('index.json');I.riders??=await get('riders.json');sel=-1;if(q.length<2){hits.hidden=true;return}
-  const H=[...I.races.filter(r=>r.id.includes(q)).slice(0,4).map(r=>['race--'+r.id,r.name+' '+r.season,'Race']),...I.teams.filter(t=>t[0].includes(q)).slice(0,4).map(t=>['team--'+t[0],t[1]+' '+t[2],'Team']),...I.riders.filter(r=>r[0].includes(q)).slice(0,8).map(r=>['rider--'+r[0],r[1],'Rider'])].slice(0,10);
+  const H=[...I.races.filter(r=>r.id.includes(q)).slice(0,4).map(r=>['race--'+r.id,r.name+' '+r.season,'Race']),...I.teams.filter(t=>t[0].includes(q)).slice(0,4).map(t=>['team--'+t[0],t[1]+' '+t[2],'Team']),...[...new Map(I.teams.flatMap(t=>String(t[8]||'').split(' & ').filter(n=>n&&mk(n).includes(q)).map(n=>[mk(n),n]))).entries()].slice(0,3).map(([k,n])=>['manager--'+k,n,'Manager']),...I.riders.filter(r=>r[0].includes(q)).slice(0,8).map(r=>['rider--'+r[0],r[1],'Rider'])].slice(0,10);
   hits.innerHTML=H.map(h=>`<li><a href="#${esc(h[0])}">${esc(h[1])}<small>${h[2]}</small></a></li>`).join('')||'<li style="padding:9px">No matches</li>';hits.hidden=false};
 find.onkeydown=e=>{const A=[...hits.querySelectorAll('a')];if(e.key=='Escape')hits.hidden=true;if(e.key=='Enter'&&A.length){location.hash=A[Math.max(0,sel)].hash;find.value='';hits.hidden=true}
   if(/^Arrow(Up|Down)$/.test(e.key)&&A.length){e.preventDefault();sel=(sel+(e.key=='ArrowDown'?1:-1)+A.length)%A.length;A.forEach((a,i)=>a.classList.toggle('on',i==sel))}};

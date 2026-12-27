@@ -1,5 +1,5 @@
 """Laver de færdige datafiler, som hjemmesiden læser: site/data/."""
-import collections as C,datetime as D,difflib,glob,json,os,shutil,sys,zlib
+import collections as C,datetime as D,difflib,glob,json,os,re,shutil,sys,zlib
 sys.path.insert(0,os.path.dirname(__file__)); from parse import slug; import points as P
 alias=json.load(open('aliases.json',encoding='utf-8'))
 cfg=json.load(open('config.json')); FLAG=json.load(open('data/ref/countries.json')); OUT='site/data'
@@ -24,6 +24,27 @@ for y in sorted(REF):
 iso=lambda k:FLAG['ioc'].get(INFO[k][3]) if k in INFO else None
 riders=C.defaultdict(lambda:{'name':'','teams':{},'res':[],'pts':C.Counter(),'wc':C.Counter()})
 teams=C.defaultdict(lambda:{'name':'','season':0,'riders':{},'res':[],'tot':[0,0,0],'pts':0,'wc':0,'races':{}})
+PUBLIC=[]                                  # 'Data notes' på siden: fejl i forummets egne opslag, og hvad siden gør ved dem
+def public(R,n,what,text): PUBLIC.append([f"{R['season']}-{slug(R['name'])}",R['season'],n,R['stages'][str(n)]['tid'],what,text])
+KN={'points':'points','kom':'mountains','youth':'youth','teams':'team'}
+def audit(R):
+    """Samlet tid skal være forrige samlede tid + etapetid - bonus, og de samme ryttere skal stå i begge lister."""
+    S=sorted((int(k),v['tables']) for k,v in R['stages'].items() if k.isdigit()); prev=None
+    if R.get('oneday') or not S: return
+    many=lambda L:f"{len(L)} riders" if len(L)>3 else ', '.join(sorted(L))
+    for n,T in S:
+        ab=lambda t:{r[1]:T[t]['lead']+r[3] for r in T[t]['rows']} if t in T else {}
+        g,st=ab('gc'),ab('stage')
+        if g and st:
+            if L:=set(g)-set(st): public(R,n,'Missing riders',f"In the general classification but not in the stage result: {many(L)}.")
+            if L:=set(st)-set(g): public(R,n,'Missing riders',f"In the stage result but not in the general classification: {many(L)}.")
+            if prev and (L:=[r for r in g if r in prev and r in st and not -1<=prev[r]+st[r]-g[r]<=30]):
+                public(R,n,'Times',f"Stage time and overall time do not add up for {many(L)}. Both are shown as posted.")
+        prev=g or prev
+    n,T=S[-1]
+    if 'final' not in R['stages'] and 'gc' in T:
+        for k in('points','youth','teams'):
+            if k not in T: public(R,n,'Missing table',f"The final {KN[k]} classification is not in the post, so no MG Points are given for it.")
 races=[]; notes=[]; USED=set(); CALID={}
 files=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/results/*/*.json'))]
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
@@ -57,7 +78,7 @@ def clean(R):
         bad=sum(k in now and abs(now[k]-T['stage']['lead']-r[3])>30 for r in T['stage']['rows'] for k in[slug(r[1])])
         if now and bad>.5*len(T['stage']['rows']) and len(now)>=len(T['stage']['rows']):
             low=min(now.values()); T['stage']={'lead':low,'rows':sorted(([r[0],r[1],r[2],now[slug(r[1])]-low] for r in T['stage']['rows']),key=lambda r:(r[0],r[3]))}
-            notes.append(f"{R['name']} {y} etape {n}: rytternes tider i holdtidskørslen er forkerte på forummet og er udregnet fra den samlede stilling")
+            notes.append(f"{R['name']} {y} etape {n}: rytternes tider i holdtidskørslen er forkerte på forummet og er udregnet fra den samlede stilling"); public(R,n,'Times',"The riders' times in the team time trial are garbled in the post. They are worked out from the general classification instead.")
     side=C.Counter(slug(r[2]) for s in R['stages'].values() for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[]))
     def team(k,given):
         t=seen[k].most_common(1)[0][0] if seen[k] else given
@@ -69,7 +90,7 @@ def clean(R):
             if k in T and base:
                 miss=[r[1] for r in T[k]['rows'] if slug(r[1]) not in base]
                 if len(miss)>max(3,.25*len(T[k]['rows'])):
-                    notes.append(f"{R['name']} {y} etape {n}: {k}-tabellen er udeladt, {len(miss)} af {len(T[k]['rows'])} ryttere kørte ikke løbet"); del T[k]
+                    notes.append(f"{R['name']} {y} etape {n}: {k}-tabellen er udeladt, {len(miss)} af {len(T[k]['rows'])} ryttere kørte ikke løbet"); public(R,n,'Wrong table',f"The {KN[k]} classification belongs to another race ({len(miss)} of {len(T[k]['rows'])} riders did not start here). It is left out."); del T[k]
         for t in T.values():
             for r in t['rows']:
                 if len(r)==4: r[2]=team(slug(r[1]),r[2])
@@ -77,7 +98,7 @@ def clean(R):
     return R
 
 for R in map(clean,files):
-    y=R['season']; ref=REF.get(y,NONE); sl=slug(R['name']); rid=f'{y}-{sl}'
+    audit(R); y=R['season']; ref=REF.get(y,NONE); sl=slug(R['name']); rid=f'{y}-{sl}'
     if 'ttt' in sl.split('-') and 'ttt' not in R['stages'].get('1',{'tables':{'ttt':0}})['tables']:   # kun rytterliste: holdets tid er første rytters
         s=R['stages']['1']; first={}
         for r in s['tables']['stage']['rows']: first.setdefault(r[2],r[3])
@@ -105,7 +126,7 @@ for R in map(clean,files):
     allt={tid(r[2]):ref['t'].get(slug(r[2]),{}).get('div') for _,s in S for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[])}
     level=R.get('class') or R['cat']
     if plan: level={'GT':'PT','Monument':'PT','PCT GTM':'HC','CT GTM':'C2'}.get(plan['cls'],plan['cls'])     # kalenderen er facit
-    elif CAL.get(y): notes.append(f"{R['name']} {y} findes ikke i kalenderen; kategori {level} er forummets")
+    elif CAL.get(y): notes.append(f"{R['name']} {y} findes ikke i kalenderen; kategori {level} er forummets"); PUBLIC.append([rid,y,None,None,'Class','The race is not in the season calendar. The forum category is shown and no MG Points are given.'])
     cat=plan['cls'] if plan and 'GTM' in plan['cls'] else level
     guest={'PT':('PCT','CT','DEV'),'PTHC':('CT','DEV')}.get(level,())
     wild=[t for t,d in allt.items() if d in guest]
@@ -217,7 +238,8 @@ for R in map(clean,files):
       'gc':log[0][2:6] if one else head('gc'),'points':head('points'),'kom':head('kom'),'youth':head('youth'),'teams':(lambda t:[t,teams[tid(t)].get('nat')])(fin['teams']['rows'][0][1]) if 'teams' in fin else None,'wild':wild,'scale':(ct if S and S[0][1]['type']=='TTT' else cd) if one else cs,'log':log})
     dump(f'races/{rid}.json',{**races[-1],'riders':[[k,riders[k]['name'],iso(k)] for k in ri],'teamlist':[[k,teams[k]['name'],teams[k].get('nat'),k in wild] for k in ti],'stages':stages})
 
-nb=max(8,len(riders)//60); nt=max(4,len(teams)//20); hsh=lambda k,n:zlib.crc32(k.encode())%n
+nb=150; nt=40;                              # faste tal: ellers flytter ryttere og hold fil, når der kommer nye til
+hsh=lambda k,n:zlib.crc32(k.encode())%n
 RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['from'],r['log'][-1][-1] if r['log'] else 0) for r in races}      # kalenderorden
 for k,r in riders.items():
     r['res'].sort(key=lambda x:(order[x[0]],isinstance(x[1],str),x[1] if isinstance(x[1],int) else 0),reverse=True)
@@ -241,8 +263,13 @@ cal={y:[[r['name'],r['nat'],r['cls'],r.get('date'),r['stages'],k,PROF.get(y,{}).
 feed=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])[:10]
 RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat')] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
+for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
+dump('notes.json',PUBLIC)
 dump('riders.json',RL)
 dump('index.json',{'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'cal':cal,'feed':feed,'top':top,'races':[{k:v for k,v in r.items() if k!='log'} for r in races],
  'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc']] for k,t in teams.items()],key=lambda x:x[1].lower())})
+h=open('site/index.html',encoding='utf-8').read()
+for f in('app.js','style.css'): h=re.sub(re.escape(f)+r'(\?v=\w+)?"',f'{f}?v={zlib.crc32(open("site/"+f,"rb").read()):08x}"',h)
+open('site/index.html','w',encoding='utf-8').write(h)
 for n in notes: print('OBS',n)
 print(len(races),'løb',len(riders),'ryttere',len(teams),'hold;',sum(k not in INFO for k in riders),'ryttere uden oplysninger')
