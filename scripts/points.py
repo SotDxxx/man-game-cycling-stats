@@ -1,6 +1,6 @@
 """Point efter spillets officielle skala (data/ref/points-<sæson>.json).
 Etapeløb: slutstilling + etaper + dagsbonus til førende (ikke på sidste etape) + point/bjerg/ungdom + holdkonkurrence (holdets 5 bedste i GC)."""
-import json,os
+import json,math,os
 SCALE={}
 def scale(y):
     p=f'data/ref/points-{y}.json'
@@ -13,8 +13,9 @@ def columns(sl,level):
     tour={'tour-de-france':'Tour de France','giro-d-italia':'Giro / Vuelta','vuelta-a-espana':'Giro / Vuelta'}.get(sl,base)
     return tour,'ProTour Monuments' if sl in MONUMENTS and level=='PT' else base,{'PT':'Copenhagen - Malmo','PTHC':'Copenhagen - Malmo','C1':'C1 TTT','HC':'C1 TTT','C2':'C2 TTT'}.get(level)
 def at(T,pos,part='pos'):
-    if part=='pos' and pos>len(T['pos']): return next((v for lim,v in T['over'] if pos<=lim),0)
-    L=T[part]; return L[pos-1] if 0<pos<=len(L) else 0
+    # Spillet bruger aldrig halve point: hver tildeling rundes op.
+    if part=='pos' and pos>len(T['pos']): return math.ceil(next((v for lim,v in T['over'] if pos<=lim),0))
+    L=T[part]; return math.ceil(L[pos-1]) if 0<pos<=len(L) else 0
 def ttt(T,order,teampos):
     """order: [(rytter, hold)] i målrækkefølge; de fem første på hvert hold får point."""
     n={}; out={}

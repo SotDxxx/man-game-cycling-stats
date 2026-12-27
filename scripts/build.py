@@ -24,6 +24,8 @@ newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),defa
 def clean(R):
     """Ret holdnavne pr. rytter, og fjern tabeller som tydeligvis hører til et andet løb."""
     y=R['season']; ref=REF.get(y,NONE); seen=C.defaultdict(C.Counter)
+    for s in R['stages'].values():            # Control Team er kun fyld i simulationen og må aldrig vises
+        for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if 'control-team' not in map(slug,(x for x in r[1:3] if isinstance(x,str)))]
     for s in R['stages'].values():
         for t in s['tables'].values():
             for r in t['rows']:
