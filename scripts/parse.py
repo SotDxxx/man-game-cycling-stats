@@ -62,13 +62,17 @@ def blocks(body):
             while raw and len(raw[0])==1: raw=raw[1:]
         yield label,raw
 NAMES=[]
-def oneline(raw):
-    """Rækker, hvor alt står i én celle ('1 Thomas Ziegler Yamaha - Greenpeace 2h55'39'): holdet findes blandt de kendte holdnavne."""
-    if len(raw)<6 or sum(len(r)==1 for r in raw)<.9*len(raw) or sum(bool(re.match(r'(\d+|DNF|OTL) \S',r[0])) for r in raw if r)<.8*len(raw): return raw
+def known(n):
+    """Er det et holdnavn fra en af sæsonerne?"""
     if not NAMES:
         for p in sorted(glob.glob('data/ref/2*.json')):
             d=json.load(open(p,encoding='utf-8')); NAMES.extend({t['name'] for t in d['teams']}|{x[2] for x in d['riders'] if x[2] and x[2]!='Free Agent'})
         NAMES[:]=sorted({slug(n) for n in NAMES}|{'the-controlteam','controlteam','control-team','the-control-team'}-{''},key=len,reverse=True)
+    return slug(n) in NAMES
+def oneline(raw):
+    """Rækker, hvor alt står i én celle ('1 Thomas Ziegler Yamaha - Greenpeace 2h55'39'): holdet findes blandt de kendte holdnavne."""
+    if len(raw)<6 or sum(len(r)==1 for r in raw)<.9*len(raw) or sum(bool(re.match(r'(\d+|DNF|OTL) \S',r[0])) for r in raw if r)<.8*len(raw): return raw
+    known('')
     out=[]
     for r in raw:
         m=re.match(r"(\d+|DNF|OTL) (.+?)((?: (?:\+ ?[\d'\":h]+(?: ?\(\d+\))?|s\.t\.|\d+h[\d'\"]+|\d+'[\d'\"]+|\d+)){0,2})$",re.sub(' Player$','',r[0])) if r else None
@@ -95,7 +99,7 @@ def halves(L):
 def parse(page,final=False):
     """-> (posted, tables, warnings). Tid: rækker er [pos, rytter, hold, sekunder efter]; point: [pos, rytter, hold, point].
     Holdlister ('teams' og holdtidskørsel 'ttt') er [pos, hold, sekunder efter]."""
-    warn=[]; tables={}; cand=[]; rest=[]
+    warn=[]; tables={}; cand=[]; rest=[]; late=[]
     start=page.find('forum_breadcrumbs'); body=page[start:]
     # '#1' er det første rigtige indlæg; over det kan der ligge en reklame-bot med dags dato.
     m=re.search(r'#1 Posted on (\d\d)-(\d\d)-(\d{4})',text(body[:60000]))
@@ -109,14 +113,20 @@ def parse(page,final=False):
             raw=[r[:n] for r in raw]
             num=[r for r in raw if r and r[0][:1].isdigit()]; tom=[i for i in range(1,n) if len(num)>5 and not any(len(r)>i and r[i] for r in num)]      # tomme kolonner midt i
             if tom and n-len(tom)>2: raw=[[x for i,x in enumerate(r) if i not in tom] for r in raw]
+        hdr=[]
         while raw and (not any(raw[0]) or not raw[0][0].isdigit() and re.search(r'\b(rank|pos|name|nat)\b',' '.join(raw[0]),re.I)):
             if any(raw[0]) and not any(re.search(rx,label,re.I) for _,rx in KINDS) and raw[0][-1]=='General': label='Points' if 'Points' in raw[0] else 'KoM' if 'Mountain' in raw[0] else label
-            raw=raw[1:]
+            hdr=raw[0]; raw=raw[1:]
         raw=[[re.sub(r'^\[table[^\]]*\]\s*|^\((\d+)\)$',lambda m:m[1] or '',r[0]),*r[1:]] if r else r for r in raw]; raw=grouped(raw) if raw else raw
         if raw and not raw[0][0].isdigit() and 'General Time' in raw[0]: raw=raw[1:]
         if len(raw)>=20 and sum(bool(len(r)==5 and r[0].isdigit() and secs(r[4]) is not None and re.search('[A-Za-z]{3}',r[3]) and not re.search(r'\d',r[2])) for r in raw)>.8*len(raw): raw=[[r[0],r[1]+' '+r[2],*r[3:]] if len(r)==5 else r for r in raw]      # for- og efternavn i hver sin kolonne
         if len(raw)>=10 and sum(len(r)==5 and r[3].isdigit() and r[4].isdigit() and r[0].isdigit() for r in raw)>.8*len(raw): raw=[[*r[:3],r[4]] if len(r)==5 else r for r in raw]      # dagens point og point i alt
         if (len(raw)>=40 or len(raw)>=10 and len(raw[1])==4 and re.search(r"[:'hs]",raw[1][3])) and len(raw[0])==4 and raw[0][0]=='1' and re.fullmatch(r'-?|winner|00:00',raw[0][3],re.I): raw=[[*raw[0][:3],"0'00"],*raw[1:]]      # vindertiden mangler: 0 betyder ukendt
+        if len(raw)>1 and re.fullmatch('[a-z]',raw[0][0]) and raw[1][0]=='2': raw[0]=['1',*raw[0][1:]]                      # tastefejl i vinderens placering
+        if len(raw)>4 and hdr and hdr[0] in('Name','Team') and all(len(x)==len(hdr) and x[0] and not x[0][0].isdigit() for x in raw) and "'" in raw[0][-1] and secs(raw[0][-1]) and all(re.match(r"\+|s.?t|\d",x[-1]) for x in raw): raw=[[str(i),*x] for i,x in enumerate(raw,1)]
+        if len(raw)>10 and sum(not x[0] for x in raw)>=.4*len(raw) and all(len(x)==3 and (not x[0] and not x[2] or x[0].isdigit() and (secs(x[2]) is not None or re.match('s.?t',x[2]))) for x in raw): raw=[x for x in raw if x[0]]; label='TTT'      # holdets ryttere på linjen under
+        if len(raw)>4 and all(len(x)==4 and x[0].isdigit() and not x[1] and x[2] for x in raw): raw=[[x[0],*x[2:]] for x in raw]; label='Teams' if re.search('team',label,re.I) and B else 'TTT'
+        if len(raw)>3 and len(raw[0])+1==len(raw[1]) and raw[0][0]=='1' and all(x[-1][:1]=='+' or re.match('s.?t',x[-1]) for x in raw[1:4]): raw[0]=[*raw[0],"0'00"]
         # Fortsættelse af tabellen lige før, f.eks. top 20 og resten under 'Spoiler'.
         if raw and B and B[-1][1] and raw[0][0].isdigit() and B[-1][1][-1][0].isdigit() and len(raw)>=5 and int(raw[0][0])>5 and int(raw[0][0])-int(B[-1][1][-1][0]) in(0,1) and len(raw[0])==len(B[-1][1][-1]): B[-1][1].extend(raw)
         else: B.append(['' if final and len(label)>24 and len(raw)>=15 and B else label,raw])
@@ -128,6 +138,15 @@ def parse(page,final=False):
         if len(raw)>=5 and all(r and pos(r) and not r[0].isdigit() for r in raw) and (all(len(r)==3 and slug(r[1]) in squads for r in raw) or all(len(r)==2 and slug(r[0]) in squads for r in raw)): raw=[[pos(r)[1],*r] for r in raw]      # placeringen står kun i parentes
         kinds=[k for k,rx in KINDS if len(label)<60 and re.search(rx,label,re.I)]
         kind=kinds[0] if kinds else None
+        if label=='TTT':
+            L=[]
+            for i,x in enumerate(raw): L.append([int(x[0]),x[1],0 if not i else L[-1][2] if re.match('s.?t',x[2]) else secs(x[2]) or 0])
+            late.append(['ttt',{'lead':secs(raw[0][2]) or 0,'rows':L},[],2])
+            continue
+        if kind=='youth' and not cand and len(raw)>=40 and len(raw[0])==4 and "'" in raw[0][3]: kind=None; kinds=[]; label=''          # første store tabel er etapen
+        if kind=='gc' and len(raw)>=10 and len(raw[0])==4 and secs(raw[0][3]) and 'stage' not in {c[0] for c in cand} and (g:=next((c for c in cand if c[0]=='gc'),None)) and secs(raw[0][3])>1.3*(g[1].get('lead') or 1e9): g[0]='stage'
+        if not cand and not late and not full and (kind in(None,'stage') or raw is B[0][1]) and 10<=len(raw)<40 and all(len(x) in(2,3) and x[0].isdigit() and re.match('[^\\W\\d]{2}',x[1]) and (len(x)<3 or re.match('[^\\W\\d]',x[2]) and not re.match('s.?t',x[2])) for x in raw):
+            late.append(['stage',{'rows':[[int(x[0]),x[1],x[2] if len(x)>2 else '?',None] for x in raw]},[f'stage: kun de første {len(raw)}, uden tider'],2]); continue
         both=kind=='gc' and 'stage' in kinds and re.search('&|and',label)
         if len(raw)>1 and len(raw[0]) in(3,4) and len(raw[1])==len(raw[0]) and raw[0][0]=='1' and re.fullmatch(r'-|winner|00:00',raw[0][-1],re.I) and re.match(r"\+|s.?t",raw[1][-1]): raw[0]=[*raw[0][:-1],"0'00"]
         big=len(raw)>=40 and len(raw[0])==4 and raw[0][0].isdigit() and secs(raw[0][3]) is not None and re.search("['h:]",raw[0][3])
@@ -163,7 +182,7 @@ def parse(page,final=False):
             raw=[[r[0],r[1],who.get(slug(r[1]),''),r[2]] if len(r)==3 else r for r in raw]; width=4
             if kind=='teams': kind='youth'
         if kind=='youth' and width==3 and sum(len(r)==3 and r[0].isdigit() and slug(r[1]) in squads for r in raw)>.6*len(raw): kind='teams'      # forkert overskrift
-        if not kind and not cand and sum(len(q)>=40 and len(q[0])==4 and bool(re.search("['h]",q[0][3])) for _,q in B)<2 and 10<=len(raw)<40 and sum(len(r)==4 for r in raw)>.7*len(raw) and raw[0][0]=='1' and secs(raw[0][3]) is not None and raw[0][1]: kind='stage'; warn.append(f'stage: kun de første {len(raw)} står i opslaget')
+        if not kind and not cand and sum(len(q)>=40 and len(q[0])==4 and bool(re.search("['h]",q[0][3])) for _,q in B)<2 and (5 if len(raw[0])>1 and '/' in raw[0][1] else 10)<=len(raw)<40 and sum(len(r)==4 for r in raw)>.7*len(raw) and raw[0][0]=='1' and secs(raw[0][3]) is not None and raw[0][1]: kind='stage'; warn.append(f'stage: kun de første {len(raw)} står i opslaget')
         if not kind:
             rest.append(raw)
             if len(raw)>=40: warn.append(f'ukendt tabel: {label[:50]!r}')
@@ -217,6 +236,7 @@ def parse(page,final=False):
         if both: cand.append(['stage',json.loads(json.dumps(t)),[],1])
     # Samme slags tabel flere gange: den største er resultatet, resten er uddrag i teksten. Ved lige store: rigtig overskrift først, dernæst den sidste.
     ks=[c[0] for c in cand]
+    if late and not {'stage','ttt'}&set(ks) and (late[0][0]=='stage' or sum(known(r[1]) for r in late[0][1]['rows'])>.6*len(late[0][1]['rows'])): cand.append(late[0]); ks.append(late[0][0])      # nødløsning, når intet andet er etapen
     if ks.count('gc')>1 and not {'stage','ttt'}&set(ks) and len(cand[ks.index('gc')][1]['rows'])>=40: cand[ks.index('gc')][0]='stage'      # etapen står fejlagtigt som 'General classification'
     for k in('stage','gc','ttt','points','kom','youth','teams'):
         L=[(min(len(t['rows']),40) if k in('stage','gc') else len(t['rows']),q,i,t,m) for i,(kk,t,m,q) in enumerate(cand) if kk==k]

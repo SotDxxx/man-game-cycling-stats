@@ -69,7 +69,11 @@ def repair(R,ref):
         for t in s['tables'].values():
             for r in t['rows']:
                 if len(r)==4 and slug(r[1]) in N and r[2] and len(r[2])>3 and re.search('[A-Za-z]{3}',r[2]): start.setdefault(slug(r[1]),r[2])
-    last=C.defaultdict(set)
+    last=C.defaultdict(set); sur=C.defaultdict(set)          # sur: efternavne blandt alle med kontrakt, når opslaget slet ingen fulde navne har
+    for k,x in N.items():
+        if x[2] and slug(x[2])!='free-agent':
+            w=k.split('-')
+            for i in range(1,len(w)): sur['-'.join(w[i:])].add(k)
     for k in start:
         w=k.split('-')
         for i in range(1,len(w)): last['-'.join(w[i:])].add(k)
@@ -84,7 +88,7 @@ def repair(R,ref):
             if '-'.join(w[i:]) in TM and '-'.join(w[:i]) in N: return '-'.join(w[:i])
         if len(w[0])==1 and len(w)>1:
             c=[x for x in last.get('-'.join(w[1:]),()) if x[0]==w[0]]; return c[0] if len(c)==1 else None
-        c=last.get(k,()); return next(iter(c)) if len(c)==1 else None
+        c=last.get(k,()) or (sur.get(k,()) if not start else ()); return next(iter(c)) if len(c)==1 else None
     for s in R['stages'].values():
         T=s['tables']
         for k in list(T):
@@ -118,6 +122,9 @@ def clean(R):
         for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if not any(map(filler,r[1:3])) and r[1]]
         if s.get('otl'): s['otl']=[r for r in s['otl'] if not any(map(filler,r))]
         for k in [k for k,t in s['tables'].items() if not t['rows']]: del s['tables'][k]
+    for s in R['stages'].values():            # parløb: 'A / B' er to ryttere med samme placering
+        for t in s['tables'].values():
+            if sum(len(r)==4 and ' / ' in r[1] for r in t['rows'])>.5*len(t['rows']): t['rows']=[[r[0],n.strip(),*r[2:]] for r in t['rows'] for n in r[1].split(' / ')]
     if y<2010:                                 # 2007-2009 blev hold skrevet med store bogstaver: brug den kendte stavemåde
         nice=lambda n:TEAMNAMES.get(slug(n),n) if isinstance(n,str) and n.isupper() else n
         for s in R['stages'].values():
@@ -195,6 +202,9 @@ def clean(R):
                 else: r[1]=ref['t'].get(slug(r[1]),{'name':r[1]})['name']
     return R
 
+# Etaper, hvor opslaget findes, men resultatet ikke kan læses (som regel et billede): vises med link til opslaget
+MISS=C.defaultdict(dict); LOST=[]
+for t,(nm,y,st,fo,posted) in sorted(json.load(open('data/state.json')).get('missing',{}).items(),key=lambda q:int(q[0])): MISS[(y,slug(nm))].setdefault(1 if st is None else st,{'tid':int(t),'posted':posted,'one':st is None,'name':nm,'cat':{28:'PT/PTHC',37:'HC/C1',124:'C2HC/C2'}[fo]})
 for R in map(clean,files):
     audit(R); y=R['season']; ref=REF.get(y,NONE); sl=slug(R['name']); rid=f'{y}-{sl}'
     for n,s in R['stages'].items():           # etaperesultatet er en kopi af den samlede stilling
@@ -345,11 +355,32 @@ for R in map(clean,files):
             t=T['ttt']['rows'][0][1] if 'ttt' in T else T['stage']['rows'][0][2]; return [None,None,t,teams[tid(t)].get('nat')]
         return who(T['stage']['rows'][0]) if 'stage' in T and T['stage']['rows'][0][0]<2 else [None]*4
     log=[[n,when[id(s)],*win(s),s['type'],s['posted'],s['tid']] for n,s in S]
+    for n,s in S:                             # etaper, der er på siden, men uden (helt) resultat
+        T=s['tables']; f='stage' if 'stage' in T else 'ttt' if 'ttt' in T else None
+        if not f or T[f]['rows'][0][0]>1: LOST.append([y,R['name'],None if one else n,s['tid'],'none' if not f else T[f]['rows'][0][0],'gc' in T])
+    if not one:
+        nums=[n for n,_ in S]; ms={n:m for n,m in MISS.pop((y,sl),{}).items() if n not in nums and not m['one']}; top=max(nums+list(ms),default=0)
+        for n in range(1,top):
+            if n not in nums and n not in ms and not(n==1 and 0 in nums): ms[n]={'tid':None,'posted':None}
+        for n,m in sorted(ms.items()):
+            i=sum(e[0]!='final' and e[0]<n for e in log); dt=str(d0+D.timedelta(days=n-1)) if d0 else m['posted']
+            log.insert(i,[n,dt,None,None,None,None,None,m['posted'],m['tid'] or (log[i-1][-1] if i else 0)]); stages.insert(i,{'n':n,'tid':m['tid'],'date':dt,'posted':m['posted'],'type':None,'t':{},'miss':1}); LOST.append([y,R['name'],n,m['tid'],'none',False])
     CALID[(y,ck)]=rid
     races.append({'id':rid,'key':ck or sl,'line':line(ck or sl),'name':R['name'],'season':y,'cat':cat,'nat':plan['nat'] if plan else NAT.get(line(sl)),'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':done,'of':want,'from':when[id(S[0][1] if S else final)],'to':when[id(last)],'posted':last['posted'],
       'gc':log[0][2:6] if one else head('gc'),'points':head('points'),'kom':head('kom'),'youth':head('youth'),'teams':(lambda t:[t,teams[tid(t)].get('nat')])(fin['teams']['rows'][0][1]) if 'teams' in fin else None,'wild':wild,'scale':((ct if S and S[0][1]['type']=='TTT' else cd) if one else cs) if SC else None,'log':log})
     dump(f'races/{rid}.json',{**races[-1],'riders':[[k,riders[k]['name'],iso(k)] for k in ri],'teamlist':[[k,teams[k]['name'],teams[k].get('nat'),k in wild] for k in ti],'stages':stages})
 
+for (y,sl),L in MISS.items():                 # løb, hvor intet kunne læses: med på siden, så opslaget kan findes
+    rid=f'{y}-{sl}'
+    if any(r['id']==rid for r in races): continue
+    a=next(iter(L.values())); one=len(L)==1 and a['one']; ck,plan=planned(y,sl); level=plan['cls'] if plan else 'PT' if y<2014 and a['cat']=='PT/PTHC' else a['cat']; level={'GT':'PT','Monument':'PT','PCT GTM':'HC','CT GTM':'C2'}.get(level,level)
+    d0=D.date(y,*plan['date']) if plan and plan.get('date') else None; log=[]; stages=[]
+    for n,m in sorted(L.items()):
+        dt=str(d0+D.timedelta(days=n-1)) if d0 else m['posted']; log.append([n,dt,None,None,None,None,None,m['posted'],m['tid']]); stages.append({'n':n,'tid':m['tid'],'date':dt,'posted':m['posted'],'type':None,'t':{},'miss':1}); LOST.append([y,a['name'],None if one else n,m['tid'],'none',False])
+    USED.add((y,ck)); CALID[(y,ck)]=rid
+    races.append({'id':rid,'key':ck or sl,'line':line(ck or sl),'name':a['name'],'season':y,'cat':level,'nat':plan['nat'] if plan else NAT.get(line(sl)),'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':True,'of':None,'from':log[0][1],'to':log[-1][1],'posted':log[-1][-2],'gc':None,'points':None,'kom':None,'youth':None,'teams':None,'wild':[],'scale':None,'miss':1,'log':log})
+    dump(f'races/{rid}.json',{**races[-1],'riders':[],'teamlist':[],'stages':stages})
+dump('missing.json',LOST)
 nb=150; nt=40;                              # faste tal: ellers flytter ryttere og hold fil, når der kommer nye til
 hsh=lambda k,n:zlib.crc32(k.encode())%n
 RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['from'],r['log'][-1][-1] if r['log'] else 0) for r in races}      # kalenderorden

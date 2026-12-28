@@ -42,7 +42,9 @@ def take(forum,tid,t):
     if not {'stage','gc','ttt'}&set(tables) and (more:=fetch.rest(tid,page,str(tid) in state['done'])): posted,tables,warn=parse(page+more,st=='final')
     y=season(tid,posted)
     if not {'stage','gc','ttt'}&set(tables):
-        state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']; return True
+        state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']
+        if not re.search(r'preview|rankings?\b',t,re.I) and st!='final': state.setdefault('missing',{})[str(tid)]=[canon(name,y),y,st,forum,posted]      # etapen vises på siden med link til opslaget
+        return True
     name=canon(name,y); p=f'data/results/{y}/{slug(name)}.json'
     race=load(p,{'name':name,'season':y,'cat':fetch.FORUMS[forum],'stages':{}})
     otl=tables.pop('otl',None)
@@ -76,6 +78,7 @@ def take(forum,tid,t):
     if c:=race_class(page): race['class']=c
     race['stages'][key]={'tid':tid,'posted':posted,'type':stage_type(tables),'tables':tables,**({'otl':otl} if otl else {})}
     save(p,race); state['done'].setdefault(str(tid),D.date.today().isoformat())
+    state.setdefault('missing',{}).pop(str(tid),None)
     if warn: state['problems'][str(tid)]=[t,*warn]
     else: state['problems'].pop(str(tid),None)
     print('gemt',tid,t,'|',len(tables),'tabeller',*warn[:3],f'(+{len(warn)-3} advarsler)' if len(warn)>3 else '',sep='  '); return True
@@ -85,7 +88,7 @@ if __name__=='__main__':
     a=argparse.ArgumentParser(); a.add_argument('--backfill',type=int,default=0); a.add_argument('--reparse',action='store_true'); a=a.parse_args()
     if state.get('scope')!=cfg['only_races']: state['scope']=cfg['only_races']; state['cursor']={}   # nyt udvalg: begynd forfra
     if a.reparse:      # tolk alle allerede hentede tråde igen (uden at spørge efter nye)
-        import shutil; T=state['titles']; keep=state['done']; state['done']={}; state['problems']={}; shutil.rmtree('data/results',ignore_errors=True)
+        import shutil; T=state['titles']; keep=state['done']; state['done']={}; state['problems']={}; state['missing']={}; shutil.rmtree('data/results',ignore_errors=True)
         for t in sorted(T,key=int): take(T[t][0],int(t),T[t][1])
         state['done']=keep; save('data/state.json',state); sys.exit()
     n=0; newest=set(); limit=a.backfill or cfg['daily_max_threads']
