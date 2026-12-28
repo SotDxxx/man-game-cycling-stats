@@ -2,7 +2,7 @@
   python scripts/sources.py                 natlig kørsel: aktuel sæson + nye sæsoner
   python scripts/sources.py --season 2025   hent alt for en bestemt sæson
 Pr. sæson: ryttere+managere (<år>.json), kalender, pointskala og profiler. Nye filer kontrolleres, før de erstatter de gamle."""
-import argparse,datetime as D,difflib,glob,hashlib,io,json,os,re,subprocess,sys,time
+import argparse,datetime as D,difflib,glob,hashlib,io,json,os,re,subprocess,sys,time,urllib.parse
 sys.path.insert(0,os.path.dirname(__file__))
 from fetch import _get,decode,BASE; from parse import text,slug
 import html as H
@@ -56,7 +56,9 @@ def fetch_file(y,kind):
             time.sleep(1); r=subprocess.run(['curl','-sSL','-f','-m','120',d],capture_output=True)
             if r.returncode or r.stdout[:1]==b'<': log(y,kind,'kunne ikke hentes:',u); continue
             sha=hashlib.sha256(r.stdout).hexdigest()
-            S['files'][key]={'url':u,'head':h,'sha':sha,'tid':int(tid),'date':str(D.date.today())}
+            n=re.sub(r'[^\w.\- ()]','_',urllib.parse.unquote(u.split('?')[0].split('/')[-1])); os.makedirs(f'site/files/{y}',exist_ok=True); open(f'site/files/{y}/{n}','wb').write(r.stdout)      # kopi til siden 'Sources'
+            if old.get('file') and old['file']!=f'files/{y}/{n}' and sum(f.get('file')==old['file'] for f in S['files'].values())==1 and os.path.exists('site/'+old['file']): os.remove('site/'+old['file'])
+            S['files'][key]={'url':u,'head':h,'sha':sha,'tid':int(tid),'date':str(D.date.today()),'file':f'files/{y}/{n}'}
             return None if old.get('sha')==sha and not FORCE else r.stdout
     return None
 # ---------- tolkning ----------
@@ -194,6 +196,7 @@ def profiles(y,recheck=()):
             except Exception as e: log('FEJL profil',y,n,repr(e)[:120]); continue
             want=cal[k]['stages'] or (1 if i==1 else i)
             if i!=want: log('OBS profil',y,n,':',i,'billeder,',want,'etaper i kalenderen')
+            km=load(f'{REF}/lengths.json',{}); save(f'{REF}/lengths.json',{q:v for q,v in km.items() if not re.fullmatch(re.escape(f'{y}/{k}-')+r'\d+',q)})      # nye billeder læses igen
             P[k]={'n':i,'src':U,'tid':t}; save(f'{REF}/profiles-{y}.json',P)
         row+=20
     miss=[cal[k]['name'] for k in cal if k not in P]; log('profiler',y,':',len(P),'løb',('mangler '+', '.join(miss[:8])) if miss else '')
