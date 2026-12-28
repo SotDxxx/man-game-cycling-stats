@@ -244,6 +244,7 @@ def clean(R):
 
 # Etaper, hvor opslaget findes, men resultatet ikke kan læses (som regel et billede): vises med link til opslaget
 MISS=C.defaultdict(dict); LOST=[]; TYPED=[]; ODD=[]
+PATCH=json.load(open('data/ref/patches.json'))
 GTS={'giro-d-italia','tour-de-france','vuelta-a-espana'}
 def shown(plan,k,level):
     """Kategorien på siden: Grand Tours og monumenter har deres egen, også før 2013, hvor kalenderen mangler."""
@@ -344,6 +345,7 @@ for R in map(clean,files):
             tb[k]={'rows':rows,**({'lead':t['lead']} if 'lead' in t else {})}
         out=[k for k,j in lastseen.items() if j==i-1 and j<len(here)] if i<len(here) and i else []
         st={'n':n,'tid':s['tid'],'date':when[id(s)],'posted':s['posted'],'type':s['type'],'t':tb}
+        if nt:=PATCH.get(str(s['tid']),{}).get('note'): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Wrong table',nt])
         if out: st['dnf']=[list(rx(*here[i-1][k])) for k in out]
         if one:                             # endagsløb: uden for tidsgrænsen
             for nm,tn in s.get('otl',[]):

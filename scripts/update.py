@@ -38,7 +38,7 @@ def take(forum,tid,t):
     state.setdefault('titles',{})[str(tid)]=[forum,t]
     page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page,st=='final')
     if (pa:=load('data/ref/patches.json',{}).get(str(tid))) and pa['from'] in tables:
-        old=tables.pop(pa['from']); tables[pa['to']]={**old,'lead':None,'rows':pa['top']+old['rows']}
+        old=tables.pop(pa['from']); tables[pa['to']]={**old,'lead':None,'rows':pa['top']+([] if pa.get('replace') else old['rows'])}
     if not {'stage','gc','ttt'}&set(tables) and (more:=fetch.rest(tid,page,str(tid) in state['done'])): posted,tables,warn=parse(page+more,st=='final')
     y=season(tid,posted)
     if not {'stage','gc','ttt'}&set(tables):
