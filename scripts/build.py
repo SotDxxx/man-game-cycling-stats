@@ -84,6 +84,10 @@ def clean(R):
                         m=byname.get('-'.join(sorted(k.split('-')))) or next(iter(difflib.get_close_matches(k,squad.get(slug(r[2] or ''),[]),1,.72)),None) or next(iter(difflib.get_close_matches(k,ref['r'],1,.88)),None)
                         SAME[key]=ref['r'][m][1] if m else None
                     if SAME[key]: r[1]=SAME[key]
+            for r in s.get('otl') or []:
+                if len(r)<2 or slug(r[0]) in ref['r']: continue
+                k=slug(r[0]); m=byname.get('-'.join(sorted(k.split('-')))) or next(iter(difflib.get_close_matches(k,squad.get(slug(r[1] or ''),[]),1,.72)),None) or next(iter(difflib.get_close_matches(k,ref['r'],1,.88)),None)
+                if m: r[0]=ref['r'][m][1]
     first=lambda n:slug(n).split('-')[0]
     def known(n):                              # 'SEE Turtels', 'JEWA TIROL' og lignende -> holdets rigtige navn
         if not ref['t'] or slug(n) in ref['t']: return n

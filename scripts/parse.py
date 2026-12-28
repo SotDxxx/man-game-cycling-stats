@@ -21,6 +21,7 @@ def title(t):
 def secs(s):
     """'6h16'34' / '17'52' / '+ 1h06'39' / '+ 35' -> sekunder. None hvis det ikke er en tid."""
     s=re.sub(r'^\D*?(\d\d?):(\d\d):(\d\d)$',r"\1h\2'\3",s.strip()); s=re.sub(r'[/d,.;]+$','',s)
+    s=re.sub(r'^(\d\d?)\.(\d\d)\.(\d\d)$',r"\1h\2'\3",s)
     s=re.sub(r"^(\d)'(\d\d)'(\d\d)$",r"\1h\2'\3",s); s=re.sub(r'^(\+?\s*)(\d\d?):(\d\d)$',r"\1\2'\3",s)
     m=re.fullmatch(r"\+?\s*(-)?\s*(?:(\d+)h)?(?:(\d+)')?(\d+)(?:''|\")?",s.replace('’',"'").strip())
     return None if not m else (-1 if m[1] else 1)*(int(m[2] or 0)*3600+int(m[3] or 0)*60+int(m[4]))
@@ -134,7 +135,7 @@ def parse(page):
             raw=[[r[0],r[1],who.get(slug(r[1]),''),r[2]] if len(r)==3 else r for r in raw]; width=4
             if kind=='teams': kind='youth'
         if kind=='youth' and width==3 and sum(len(r)==3 and r[0].isdigit() and slug(r[1]) in squads for r in raw)>.6*len(raw): kind='teams'      # forkert overskrift
-        if not kind and not cand and not full and 10<=len(raw)<40 and all(len(r)==4 for r in raw) and raw[0][0]=='1' and re.match(r"\d+h\d",raw[0][3]): kind='stage'; warn.append(f'stage: kun de første {len(raw)} står i opslaget')
+        if not kind and not cand and sum(len(q)>=40 and len(q[0])==4 and bool(re.search("['h]",q[0][3])) for _,q in B)<2 and 10<=len(raw)<40 and sum(len(r)==4 for r in raw)>.7*len(raw) and raw[0][0]=='1' and re.match(r"\d+h\d",raw[0][3]): kind='stage'; warn.append(f'stage: kun de første {len(raw)} står i opslaget')
         if not kind:
             rest.append(raw)
             if len(raw)>=40: warn.append(f'ukendt tabel: {label[:50]!r}')
