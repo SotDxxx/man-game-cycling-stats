@@ -579,12 +579,51 @@ print('verdensrangliste til og med',ym(END),len(WR),len(WT),len(WN),'uden land',
 for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
 PUBLIC=[x for x in PUBLIC if x[0] not in EXID]
 extra.sort(key=lambda r:(-r['season'],r['name']))
-dump('champs.json',[{k:v for k,v in r.items() if k in('id','key','line','name','season','cat','nat','oneday','done','extra','gc','points','kom','youth','teams','wild','from','to','of','posted') and v is not None} for r in extra])
 XR={r['id']:r for r in extra}; MED=C.defaultdict(list)      # medaljer til landesiderne: internationale mesterskaber og Tour de l'Avenir
 for k,r in riders.items():
     for q in r['res']:
         if q[0] in XR and XR[q[0]]['cat']!='NC' and q[1] in('day','gc') and q[3] in(1,2,3) and q[7]!='TTT' and iso(k): MED[iso(k)].append([XR[q[0]]['season'],q[0],q[3],k,r['name']])
+for r in extra:                               # podiet til VM-, OL- og EM-siderne
+    if r['cat']!='NC' and r['line']!='tour-de-l-avenir': r['pod']=[]
+for k,r in riders.items():
+    for q in r['res']:
+        if q[0] in XR and 'pod' in XR[q[0]] and q[1]=='day' and q[3] in(1,2,3) and q[7]!='TTT': XR[q[0]]['pod'].append([q[3],k,r['name'],r['teams'].get(str(XR[q[0]]['season']),[''])[0],iso(k)])
+for r in extra:
+    if 'pod' in r: r['pod'].sort(key=lambda x:x[0])
+# Tour de l'Avenir: vindere, hvad de blev til, og sjov statistik til U23-fanen.
+def career(k,y):
+    """[sejre, point, grand tours (samlet), GT-etaper, monumenter, VM/OL-titler, bedste GT-placering] efter sæson y"""
+    o=[0,0,0,0,0,0,99]
+    for q in riders[k]['res']:
+        i=q[0]; z=int(i[:4])
+        if z<y or q[3]=='DNF' or q[7]=='TTT': continue
+        if i in EXID:
+            if z>=y and q[3]==1 and XR.get(i,{}).get('cat') in('WC','OL'): o[5]+=1
+            continue
+        c=RI[i]['cat']; o[1]+=0 if q[6] in RI[i]['wild'] else q[8] or 0; w=q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int)); o[0]+=w
+        if c=='GT':
+            if q[1]=='gc': o[2]+=q[3]==1; o[6]=min(o[6],q[3])
+            elif isinstance(q[1],int): o[3]+=w
+        if c=='MON': o[4]+=w
+    return o
+def agey(k,y): b=riders[k].get('born'); return y-int(b[:4]) if b else None
+AV={'ed':[],'stages':[],'lead':[],'nat':[],'late':[]}; SW=C.Counter(); LD=C.Counter(); NW=C.Counter(); NP3=C.Counter(); TOP=C.defaultdict(list)
+for r in sorted([r for r in extra if r['line']=='tour-de-l-avenir'],key=lambda r:-r['season']):
+    d=json.load(open(f"site/data/races/{r['id']}.json",encoding='utf-8')); y=r['season']; L=next((s['t']['gc']['rows'] for s in reversed(d['stages']) if s['t'].get('gc',{}).get('rows')),[]); N=lambda q:d['riders'][q[1]][0]; me=lambda q:[N(q),riders[N(q)]['name'],iso(N(q)),d['teamlist'][q[2]][1]]
+    st=[s['t']['stage']['rows'][0] for s in d['stages'] if s['t'].get('stage',{}).get('rows') and s['t']['stage']['rows'][0][0]==1 and s['type']!='TTT']; ld=[s['t']['gc']['rows'][0] for s in d['stages'] if s['t'].get('gc',{}).get('rows')]
+    for q in st: SW[N(q)]+=1
+    for q in ld: LD[N(q)]+=1
+    if not L or L[0][0]!=1: continue
+    w=N(L[0]); NW[iso(w)]+=1
+    for q in L[:3]: NP3[iso(N(q))]+=1
+    for q in L[:20]: TOP[N(q)].append([y,q[0]])
+    AV['ed'].append([y,r['id'],[me(q) for q in L[:3]],L[1][3] if len(L)>1 else None,agey(w,y),sum(N(q)==w for q in st),sum(N(q)==w for q in ld),len(d['stages']),career(w,y)])
+nm=lambda k:[k,riders[k]['name'],iso(k)]
+AV['stages']=[[*nm(k),n] for k,n in SW.most_common(12)]; AV['lead']=[[*nm(k),n] for k,n in LD.most_common(12)]; AV['nat']=[[c,NW[c],n] for c,n in sorted(NP3.items(),key=lambda x:(-NW[x[0]],-x[1])) if c][:14]
+AV['late']=sorted([[*nm(k),min(v,key=lambda x:x[1]),career(k,min(x[0] for x in v))] for k,v in TOP.items()],key=lambda x:-(x[4][2]*1000+x[4][5]*700+x[4][4]*500+x[4][3]*60+x[4][1]/100))[:25]
+dump('avenir.json',AV)
 dump('medals.json',{c:sorted(v,key=lambda x:(-x[0],x[1],x[2])) for c,v in MED.items()})
+dump('champs.json',[{k:v for k,v in r.items() if k in('id','key','line','name','season','cat','nat','oneday','done','extra','gc','points','kom','youth','teams','wild','from','to','of','posted','pod') and v is not None} for r in extra])
 dump('notes.json',PUBLIC)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])
