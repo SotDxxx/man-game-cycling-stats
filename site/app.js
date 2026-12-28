@@ -13,7 +13,8 @@ const F=c=>{const f=FL[c];return f?`<a class="f" href="#nation--${c}" aria-label
 const sub=(on,y='')=>`<nav class="sub" aria-label="Race pages">${[['races','Calendar'],['categories','Categories'],['allraces','All Races']].map(([h,t])=>`<a href="#${h}"${h==on?' aria-current="page"':''}>${t}</a>`).join('')}</nav>`;
 const K=c=>/\//.test(c)?esc(c):c?`<a href="#class--${esc(c.replace(' ','-'))}">${esc(c)}</a>`:'';
 const day=d=>{if(!d)return'';const[y,m,a]=d.split('-');return`${+a} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m-1]} ${y}`};
-const R=(k,n,c)=>F(c)+`<a href="#rider--${esc(k)}">${esc(n)}</a>`,T=(k,n,c,w)=>!k?`<span class="s">${esc(n)}</span>`:F(c)+`<a href="#team--${esc(k)}">${esc(n)}</a>`+(w?WC:'');
+const NT={Retired:'ret','No Contract':'nc'};
+const R=(k,n,c)=>F(c)+`<a href="#rider--${esc(k)}">${esc(n)}</a>`,T=(k,n,c,w)=>!k?`<span class="${NT[n]||'s'}">${esc(n)}</span>`:F(c)+`<a href="#team--${esc(k)}">${esc(n)}</a>`+(w?WC:'');
 const TIP='data-tip="Wildcard: MG Points not calculated in rankings"',WC=` <span class="wc" ${TIP}>WC</span>`;
 const tk=(t,y)=>slug(t).replace(/^-|-$/g,'')+'-'+y;
 const Y0=['#fff','#7d8a88'],TM=['#9aa7b0','#5c6870'],JERSEY={ // [farve, kant, prikker]
@@ -27,11 +28,11 @@ const tbl=(h,rows)=>`<table><thead><tr>${h.map(([t,c])=>`<th class="${c||''}">${
 const ds=d=>day(d).replace(/ \d+$/,'');
 const dm=d=>d.slice(8)+'.'+d.slice(5,7);
 const page=(t,sub,body,band='',crumb='')=>{main.dataset.band=band;document.title=(t=='Man-Game Cycling Stats'?'':t+' | ')+'Man-Game Cycling Stats';main.innerHTML=`<div class="title"><div class="wrap"><h1>${esc(t)}${crumb}</h1>${sub?`<p>${sub}</p>`:''}</div></div><div class="wrap">${Z?'<p class="note">No MG Points for this season: the official points scale or race calendar has not been found. Results and wins are complete as far as the forum posts allow.</p>':''}${body}</div>`;fold()};
-// Kun de tre nyeste sæsoner vises som faner; resten ligger i en liste. Er en ældre sæson valgt, står den i listen.
-const fold=()=>main.querySelectorAll('nav.years').forEach(n=>{const A=[...n.querySelectorAll('a')].filter(a=>/^20\d\d$/.test(a.textContent.trim())).slice(3);if(A.length<1)return;
+// Kun de fem nyeste sæsoner vises som faner; resten ligger i en liste. Er en ældre sæson valgt, står den i listen.
+const fold=()=>main.querySelectorAll('nav.years').forEach(n=>{const A=[...n.querySelectorAll('a')].filter(a=>/^20\d\d$/.test(a.textContent.trim())).slice(5);if(A.length<1)return;
   const s=document.createElement('select'),on=A.find(a=>a.hasAttribute('aria-current'));s.setAttribute('aria-label','Older seasons');s.className=on?'older on':'older';
-  s.append(new Option('Older','',!on,!on));if(on)s.options[0].hidden=true;for(const a of A)s.append(new Option(a.textContent.trim(),a.hash,a==on,a==on));A[0].before(s);A.forEach(a=>a.remove());s.onchange=()=>{if(s.value)location.hash=s.value}});
-const km=v=>v?(+v).toFixed(1).replace(/\.0$/,'')+' km':'–',kmOf=(m,n)=>n=='day'?m.km?.[1]:typeof n=='number'?m.km?.[n]:0,kmAll=m=>{const v=Object.values(m.km||{});return v.length&&m.prof&&v.length==m.prof[1]?v.reduce((a,b)=>a+b,0):0};
+  s.append(new Option('More','',!on,!on));if(on)s.options[0].hidden=true;for(const a of A)s.append(new Option(a.textContent.trim(),a.hash,a==on,a==on));A[0].before(s);A.forEach(a=>a.remove());s.onchange=()=>{if(s.value)location.hash=s.value}});
+const km=v=>v?(+v).toFixed(1).replace(/\.0$/,'')+' km':'–',kmOf=(m,n)=>n=='day'?m.km?.[1]:typeof n=='number'?m.km?.[n]:0;
 const stg=(r,n)=>n=='day'?'Result':n=='final'?'Final result':n==0?'Prologue':typeof n=='number'?'Stage '+n:LONG[n];
 const link=(id,n)=>`#race--${id}`+(n=='day'?'--stage-1':typeof n=='number'?`--stage-${n}`:n=='final'?'':`--end--${n}`);
 let NP=[],Z=0;const P0=(v,y)=>num(v)||(NP.includes(+y)?'–':0),num=v=>v?v.toLocaleString('en-GB'):'',wcp=v=>v?`<span class="wp" ${TIP}>${num(v)}</span>`:'';
@@ -95,7 +96,7 @@ riders(I){const y=I.races[0].season,st=I.flt??={q:'',team:'',nat:'',w:'',d:'',p:
   const draw=()=>{const g=st.all=='1'?'a':'s',q=slug(st.q).replace(/^-|-$/g,''),val=r=>st.by in r.s?r[g][st.by]:st.by=='name'?r.name:r.team;
     const M=L.filter(r=>(g=='a'||r.now)&&r.key.includes(q)&&(!st.team||r.team==st.team)&&(!st.nat||r.nat==st.nat)&&['w','d','p'].every(i=>r[g][i]>=(+st[i]||0))).sort((a,b)=>{const x=val(a),z=val(b);return(typeof x=='string'?x.localeCompare(z):x-z)*st.dir||a.name.localeCompare(b.name)});
     $('#cnt').textContent=`${M.length} of ${L.length} riders${M.length>200?', showing the first 200':''}`;
-    $('#list').innerHTML=`<table><thead><tr><th class="p">#</th>${C.map(([i,t,c])=>`<th class="${c}"${st.by==i?` aria-sort="${st.dir<0?'descending':'ascending'}"`:''}><button type="button" data-by="${i}">${t}${st.by==i?st.dir<0?' ▼':' ▲':''}</button></th>`).join('')}</tr></thead><tbody>${M.slice(0,200).map((r,i)=>`<tr><td class="p s">${i+1}</td><td>${R(r.k,r.name,r.nat)}<small>${esc(r.team)}</small></td><td class="hide">${T(r.tid,r.team)}</td><td class="n">${r[g].d}</td><td class="n">${r[g].w||''}</td><td class="n">${num(r[g].p)}</td></tr>`).join('')}</tbody></table>${M.length?'':'<p>No riders match. Loosen or reset the filters.</p>'}`};
+    $('#list').innerHTML=`<table><thead><tr><th class="p">#</th>${C.map(([i,t,c])=>`<th class="${c}"${st.by==i?` aria-sort="${st.dir<0?'descending':'ascending'}"`:''}><button type="button" data-by="${i}">${t}${st.by==i?st.dir<0?' ▼':' ▲':''}</button></th>`).join('')}</tr></thead><tbody>${M.slice(0,200).map((r,i)=>`<tr><td class="p s">${i+1}</td><td>${R(r.k,r.name,r.nat)}<small class="${NT[r.team]||''}">${esc(r.team)}</small></td><td class="hide">${T(r.tid,r.team)}</td><td class="n">${r[g].d}</td><td class="n">${r[g].w||''}</td><td class="n">${num(r[g].p)}</td></tr>`).join('')}</tbody></table>${M.length?'':'<p>No riders match. Loosen or reset the filters.</p>'}`};
   $('#flt').oninput=e=>{const t=e.target;st[t.name||t.id.slice(2)]=t.value;draw()};$('#flt').onsubmit=e=>e.preventDefault();
   $('#f-reset').onclick=()=>{I.flt=null;V.riders(I)};
   $('#list').onclick=e=>{const b=e.target.closest('[data-by]');if(!b)return;const i=b.dataset.by;st.dir=st.by==i?-st.dir:i=='name'||i=='team'?1:-1;st.by=i;draw();main.querySelector(`[data-by=${i}]`).focus()};
@@ -160,7 +161,7 @@ async nation(I,k){if(!FL[k])return V.none();I.riders??=await get('riders.json');
   if(!L.length){$('#list').innerHTML='<p>No riders from this country yet.</p>';return}
   const C=[['name','Rider',''],['team','Current team','hide'],['w','Wins','n'],['p','MG Points','n']];
   const draw=()=>{const X=[...L].sort((a,b)=>(typeof a[st.by]=='string'?a[st.by].localeCompare(b[st.by]):a[st.by]-b[st.by])*st.dir||a.name.localeCompare(b.name));
-    $('#list').innerHTML=`<table><thead><tr><th class="p">#</th>${C.map(([i,t,c])=>`<th class="${c}"${st.by==i?` aria-sort="${st.dir<0?'descending':'ascending'}"`:''}><button type="button" data-by="${i}">${t}${st.by==i?st.dir<0?' ▼':' ▲':''}</button></th>`).join('')}</tr></thead><tbody>${X.map((r,i)=>`<tr><td class="p s">${i+1}</td><td>${R(r.k,r.name)}<small>${esc(r.team)}</small></td><td class="hide">${T(r.tid,r.team)}</td><td class="n">${r.w}</td><td class="n">${num(r.p)||Z}</td></tr>`).join('')}</tbody></table>`};
+    $('#list').innerHTML=`<table><thead><tr><th class="p">#</th>${C.map(([i,t,c])=>`<th class="${c}"${st.by==i?` aria-sort="${st.dir<0?'descending':'ascending'}"`:''}><button type="button" data-by="${i}">${t}${st.by==i?st.dir<0?' ▼':' ▲':''}</button></th>`).join('')}</tr></thead><tbody>${X.map((r,i)=>`<tr><td class="p s">${i+1}</td><td>${R(r.k,r.name)}<small class="${NT[r.team]||''}">${esc(r.team)}</small></td><td class="hide">${T(r.tid,r.team)}</td><td class="n">${r.w}</td><td class="n">${num(r.p)||Z}</td></tr>`).join('')}</tbody></table>`};
   $('#list').onclick=e=>{const b=e.target.closest('[data-by]');if(!b)return;const i=b.dataset.by;st.dir=st.by==i?-st.dir:i=='name'||i=='team'?1:-1;st.by=i;draw();main.querySelector(`[data-by=${i}]`).focus()};
   draw()},
 async notes(I,yy){const y=pick(I,yy),N=(await get('notes.json')).filter(n=>n[1]==y),by=new Map();for(const n of N)by.has(n[0])?by.get(n[0]).push(n):by.set(n[0],[n]);
@@ -189,9 +190,9 @@ async rider(I,k,view='overview',year){const r=(await get(`riders/${crc(k)%I.rb}.
   const A1=year=='all',yr=A1?'all':Y.includes(year)?year:Y[0],E=A1?R0:R0.filter(x=>x[0].startsWith(yr)),ids=[...new Set(E.map(x=>x[0]))],now=at(entry,yr),allp=at(entry,'all')[7],dy=d=>dm(d)+(A1?'.'+d.slice(2,4):'');
   const srt=(a,b)=>(typeof a[1]=='number')-(typeof b[1]=='number')||(typeof a[1]=='number'?b[1]-a[1]:0);
   const kmS=x=>typeof x[1]=='number'||x[1]=='day'?`<small>${km(kmOf(race(x[0]),x[1]))}</small>`:'';
-  const cells=(x,name,date)=>`<td class="d">${date}</td><td class="r">${x[3]==1&&x[7]!='TTT'?'<b>1</b>':x[3]}</td><td class="g">${x[4]??''}</td><td>${name}${kmS(x)}</td><td class="n hide s km">${typeof x[1]=='number'||x[1]=='day'?km(kmOf(race(x[0]),x[1])):x[1]=='gc'?km(kmAll(race(x[0]))):''}</td><td class="n hide s">${x[3]=='DNF'||x[3]==1||x[5]==null||x[1]=='points'||x[1]=='kom'?'':gap(x[5])}</td><td class="n">${P(x)}</td>`;
+  const cells=(x,name,date)=>`<td class="d">${date}</td><td class="r">${x[3]==1&&x[7]!='TTT'?'<b>1</b>':x[3]}</td><td class="g">${x[4]??''}</td><td>${name}${kmS(x)}</td><td class="n hide s km">${typeof x[1]=='number'||x[1]=='day'?km(kmOf(race(x[0]),x[1])):''}</td><td class="n hide s">${x[3]=='DNF'||x[3]==1||x[5]==null||x[1]=='points'||x[1]=='kom'?'':gap(x[5])}</td><td class="n">${P(x)}</td>`;
   const byDate=()=>ids.map((id,i)=>{const m=race(id),L=E.filter(x=>x[0]==id).sort(srt),hd=A1&&(!i||race(ids[i-1]).season!=m.season)?`<tr class="yh"><th colspan="7">${m.season}</th></tr>`:'';
-    if(A1&&!m.oneday){const g=L.find(x=>x[1]=='gc')||[id,'gc',0,'–'],tt=tot(L);return hd+`<tr class="race one"><td class="d">${dm(m.to)}</td><td class="r">${g[3]==1?'<b>1</b>':g[3]}</td><td class="g"></td><td>${F(m.nat)}<a href="#race--${id}">${esc(m.name)}</a> <span class="s">(${K(m.cat)})</span></td><td class="n hide s km">${km(kmAll(m))}</td><td class="hide"></td><td class="n">${wild(L[0])?wcp(tt):num(tt)}</td></tr>`}
+    if(A1&&!m.oneday){const g=L.find(x=>x[1]=='gc')||[id,'gc',0,'–'],tt=tot(L);return hd+`<tr class="race one"><td class="d">${dm(m.to)}</td><td class="r">${g[3]==1?'<b>1</b>':g[3]}</td><td class="g"></td><td>${F(m.nat)}<a href="#race--${id}">${esc(m.name)}</a> <span class="s">(${K(m.cat)})</span></td><td class="hide"></td><td class="hide"></td><td class="n">${wild(L[0])?wcp(tt):num(tt)}</td></tr>`}
     if(m.oneday)return hd+`<tr class="race one">${cells(L[0],F(m.nat)+`<a href="#race--${id}--stage-1">${esc(m.name)}</a> <span class="s">(${K(m.cat)})</span>${L[0][7]?' <span class="s">TTT</span>':''}`,dm(L[0][2]))}</tr>`;
     return`<tr class="race"><td class="d">${dm(m.from)} › ${dm(m.to)}</td><td></td><td></td><td>${F(m.nat)}<a href="#race--${id}">${esc(m.name)}</a> <span class="s">(${K(m.cat)})</span></td><td class="hide"></td><td class="hide"></td><td class="n">${wild(L[0])?wcp(tot(L)):num(tot(L))}</td></tr>`+L.map(x=>`<tr class="${x[3]=='DNF'?'out':''}">${cells(x,`${LONG[x[1]]?J(x[1],id):''}<a href="${link(id,x[1])}">${what(x)}</a>`,typeof x[1]=='number'?dm(x[2]):'')}</tr>`).join('')}).join('');
   const flat=f=>()=>[...E].filter(x=>x[3]!='DNF'&&x[1]!='teams').sort(f).slice(0,A1?200:9999).map(x=>`<tr>${cells(x,`${LONG[x[1]]?J(x[1],x[0]):''}<a href="${link(x[0],x[1])}">${esc(race(x[0]).name)}${what(x)?' | '+what(x):''}</a> <span class="s">(${K(race(x[0]).cat)})</span>`,dy(x[2]))}</tr>`).join('');
@@ -228,10 +229,10 @@ async team(I,k,view){const me=I.teams.find(t=>t[0]==k);if(!me)return V.none();co
 async race(I,id,st,kind){
   const m=I.races.find(r=>r.id==id);if(!m)return V.none();const D=await get(`races/${id}.json`),S=D.stages;
   if(m.oneday&&!st)st='stage-1';const LG=[...S].reverse().find(s=>s.t.gc),NS=S.filter(s=>s.n!='final').length;
-  const i=st=='end'?S.length-1:st?S.findIndex(s=>'stage-'+s.n==st):-1;if(st&&i<0)return V.none();
+  let i=st=='end'?(kind&&kind!='stage'?S.findLastIndex(s=>s.t[kind]):S.length-1):st?S.findIndex(s=>'stage-'+s.n==st):-1;if(st&&i<0)i=S.length-1;
   const opt=`<select id="pick" aria-label="Choose stage"><option value="#race--${id}">Overview</option>${S.map((s,j)=>`<option value="#race--${id}--stage-${s.n}"${j==i?' selected':''}>${stg(0,s.n)}${s.type?' ('+s.type+')':''}: ${esc((l=>l?.[3]||l?.[4]||'')(D.log[j]))}</option>`).join('')}</select>`;
   const nav=(j,t)=>`<a class="${S[j]?'':'off'}" aria-label="${t.includes('Next')?'Next':'Previous'} stage" href="${S[j]?`#race--${id}--stage-${S[j].n}${kind&&kind!='stage'?'--'+kind:''}`:'#'}">${t}</a>`;
-  const bar=eds(I,m.line,m.season)+(m.oneday?'':`<div class="bar">${st?nav(i-1,'‹<span class="t">&nbsp;Previous</span>'):''}${opt}${st?nav(i+1,'<span class="t">Next&nbsp;</span>›'):''}</div>`);
+  const keep=!st?'':m.oneday?'end':(st=='end'||i==S.length-1?'end':st)+'--'+(kind||'stage'),bar=eds(I,m.line,m.season,keep)+(m.oneday?'':`<div class="bar">${st?nav(i-1,'‹<span class="t">&nbsp;Previous</span>'):''}${opt}${st?nav(i+1,'<span class="t">Next&nbsp;</span>›'):''}</div>`);
   const state=m.oneday?'One-day race':m.done?`Final results, ${NS} stages`:`After ${NS}${m.of?' of '+m.of:''} stages`;
   if(!st){
     page(`${m.name} ${m.season}`,`<span class="now">${K(m.cat)}</span> &nbsp; ${state}`,`${bar}<section><h2>Gap to the race leader, final top five</h2><div class="chart" id="ch"></div><p class="note">Minutes behind the leader after each stage. The line at the top is the leader's jersey.</p></section>
@@ -267,7 +268,7 @@ async race(I,id,st,kind){
 none(){if(!fresh)throw Error('maybe outdated');page('Page not found','','<p>There is nothing at this address. <a href="#races">See all races</a> or use the search.</p>')}
 };
 const leaders=f=>`<table><tbody>${['gc','points','kom','youth','teams'].filter(k=>f[k]).map(k=>`<tr><td>${J(k,f.id)}${NAME[k]}</td><td>${k=='teams'?T(tk(f.teams[0],f.season),...f.teams):f[k][0]?R(f[k][0],f[k][1],f[k][3]):T(tk(f[k][2],f.season),f[k][2],f[k][3])}</td></tr>`).join('')}</tbody></table>`;
-const eds=(I,ln,y)=>{const E=new Map(I.races.filter(r=>r.line==ln).map(r=>[r.season,'race--'+r.id]));for(const q in I.cal)for(const c of I.cal[q])if(c[8]==ln&&!E.has(+q))E.set(+q,`preview--${q}--${c[5]}`);
+const eds=(I,ln,y,keep)=>{const E=new Map(I.races.filter(r=>r.line==ln).map(r=>[r.season,'race--'+r.id+(keep?'--'+keep:'')]));for(const q in I.cal)for(const c of I.cal[q])if(c[8]==ln&&!E.has(+q))E.set(+q,`preview--${q}--${c[5]}`);
   return E.size>1?`<nav class="years" aria-label="Edition" style="margin-bottom:12px">${[...E].sort((a,b)=>b[0]-a[0]).map(([s,h])=>`<a href="#${h}"${s==y?' aria-current="page"':''}>${s}</a>`).join('')}</nav>`:''};
 const editions=(I,m)=>{const E=I.races.filter(r=>r.line==m.line).sort((a,b)=>b.season-a.season);return E.length>1?`<section><h2>Editions</h2>${tbl([['Season'],['Winner']],E.map(r=>[`<a href="#race--${r.id}">${r.season}</a>`,r.gc?winner([0,0,...r.gc.slice(0,3),r.gc[3]],r.season):'']))}</section>`:''};
 const teamsBlock=D=>`<section><h2>Teams (${D.teamlist.length})</h2><ul class="teams">${[...D.teamlist].sort((a,b)=>a[3]-b[3]||a[1].localeCompare(b[1])).map(t=>`<li>${T(...t)}</li>`).join('')}</ul>${D.wild.length?`<p class="note">${WC} Wildcard: a guest team from a lower division. Its MG Points, shown in yellow, are not counted.</p>`:''}</section>`;

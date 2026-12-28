@@ -30,10 +30,19 @@ PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data
 def planned(y,sl):
     """Løbet i sæsonens kalender. Små staveforskelle ('Tour du Romandie') accepteres."""
     c=CAL.get(y,{}); m=sl if sl in c else next((k for k in c if line(k)==line(sl)),None) or next(iter(difflib.get_close_matches(sl,c,1,.8)),None); return m,c.get(m)
+SAME=alias.get('same',{})                  # én side pr. rytter, også når navnet er stavet på flere måder
+NM={}
+for y in sorted(REF):
+    for k,x in REF[y]['r'].items():
+        if k not in SAME: NM[k]=x[1]
+for y in REF:
+    q=REF[y]['r']
+    for k in [k for k in q if k in SAME]:
+        x=list(q.pop(k)); x[1]=NM[SAME[k]]; q.setdefault(SAME[k],x)
 INFO={}                                   # nyeste oplysninger om hver rytter
 for y in sorted(REF):
     for k,x in REF[y]['r'].items(): INFO[k]=x
-iso=lambda k:FLAG['ioc'].get(INFO[k][3]) if k in INFO else None
+iso=lambda k:alias.get('rider_flags',{}).get(k) or (FLAG['ioc'].get(INFO[k][3]) if k in INFO else None)
 riders=C.defaultdict(lambda:{'name':'','teams':{},'res':[],'pts':C.Counter(),'wc':C.Counter()})
 teams=C.defaultdict(lambda:{'name':'','season':0,'riders':{},'res':[],'tot':[0,0,0],'pts':0,'wc':0,'races':{}})
 def public(R,n,what,text): PUBLIC.append([f"{R['season']}-{slug(R['name'])}",R['season'],n,R['stages'][str(n)]['tid'],what,text])
@@ -61,6 +70,14 @@ def audit(R):
             if k not in T: public(R,n,'Missing table',f"The final {KN[k]} classification is not in the post, so no MG Points are given for it.")
 races=[]; notes=[]; USED=set(); CALID={}
 files=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/results/*/*.json'))]
+for R in files:                           # stavefejl i opslagene rettes til rytterens rigtige navn
+    for s in R['stages'].values():
+        for q in [r for t in s['tables'].values() for r in t['rows'] if len(r)==4]:
+            if (k:=slug(q[1])) in SAME: q[1]=NM[SAME[k]]
+            if q[1]=='Bernhard' and q[2].startswith('Eisel '): q[1],q[2]='Bernhard Eisel',q[2][6:].title()
+            if q[2]=='AGRICOLE': q[2]='Credit Agricole'
+        for q in s.get('otl',[]):
+            if (k:=slug(q[0])) in SAME: q[0]=NM[SAME[k]]
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
 
 def repair(R,ref):
@@ -259,7 +276,7 @@ for R in map(clean,files):
         k=tid(t); q=teams[k]; g=ref['t'].get(slug(t),{}); q['name']=t; q['season']=y
         q.update(div=g.get('div'),managers=g.get('managers',[]),since=g.get('since'),nat=(g.get('nat') or [None])[0]); return ti.setdefault(k,len(ti))
     def rx(n,t):
-        k=slug(n); T=tx(t); riders[k]['name']=INFO[k][1] if k in INFO else n; riders[k]['teams'][str(y)]=[t,tid(t)]
+        n=NM[SAME[slug(n)]] if slug(n) in SAME else n; k=slug(n); T=tx(t); riders[k]['name']=INFO[k][1] if k in INFO else n; riders[k]['teams'][str(y)]=[t,tid(t)]
         return ri.setdefault(k,len(ri)),T
     # Kategorien kommer altid fra sæsonens kalender. Står løbet der ikke, gættes der ikke: forummets kategori vises, og der gives ingen point.
     allt={tid(r[2]):ref['t'].get(slug(r[2]),{}).get('div') for _,s in S for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[])}
@@ -438,13 +455,13 @@ for k,t in sorted(teams.items(),key=lambda q:-q[1]['season']):
     old=[(q['season'],slug(q['name'])==slug(t['name']),len(m&set(q.get('managers') or [])),j) for j,q in teams.items() if q['season']==t['season']-1 and j not in taken and (q.get('div')=='DEV')==dev and (m&set(q.get('managers') or []) or not(m and q.get('managers')) and slug(q['name'])==slug(t['name']))]
     if old: j=max(old)[3]; taken.add(j); LINE[j]=LINE[k]
 feed=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])[:10]
-# Hvor rytteren er nu, efter den nyeste database: hold, 'Free agent', eller 'Retired' (ikke i databasen, eller 37 år og uden kontrakt).
+# Hvor rytteren er nu, efter den nyeste database: hold, 'No Contract', eller 'Retired' (ikke i databasen, eller 37 år og uden kontrakt).
 NY=max(REF); today=D.date.today(); tkey=lambda n:slug(n) if slug(n) in REF[NY]['t'] else next((k for k in REF[NY]['t'] if slug(n) in k or k in slug(n)),None) or next(iter(difflib.get_close_matches(slug(n),REF[NY]['t'],1,.8)),None)
 def status(k):
     x=REF[NY]['r'].get(k)
     if not x: return ['Retired',None]
     if not x[2] or slug(x[2])=='free-agent':
-        b=D.date.fromisoformat(x[4]) if x[4] else today; return ['Retired' if today.year-b.year-((today.month,today.day)<(b.month,b.day))>=37 else 'Free agent',None]
+        b=D.date.fromisoformat(x[4]) if x[4] else today; return ['Retired' if today.year-b.year-((today.month,today.day)<(b.month,b.day))>=37 else 'No Contract',None]
     t=tkey(x[2]); n=REF[NY]['t'][t]['name'] if t else x[2]; i=f'{slug(n)}-{NY}'; return [n,i if i in teams else None]
 RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k)] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
