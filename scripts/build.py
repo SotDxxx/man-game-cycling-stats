@@ -293,7 +293,7 @@ for R in map(clean,files):
             if not one and not(done and i==len(S)-1):
                 for kind,T2 in(('gc',SC['stage'][cs]),('points',SC['jersey'][cs]),('kom',SC['jersey'][cs]),('youth',SC['youth'][cs])):
                     for j,r in enumerate(T.get(kind,{}).get('rows',[])[:5]):
-                        if v:=P.at(T2,r[0],'lead'):
+                        if v:=(tie(T2,r,T[kind]['rows'],'lead') if kind in('points','kom') else P.at(T2,r[0],'lead')):
                             pay[slug(r[1])][3]+=v
                             if tid(r[2]) not in nopay: tb[kind]['rows'][j].append(v)      # MG Points vises på fanen
         num='day' if one else n; ttt=s['type']=='TTT'; gc={slug(r[1]):r[0] for r in T.get('gc',{}).get('rows',[])}
