@@ -4,6 +4,7 @@ sys.path.insert(0,os.path.dirname(__file__))
 import fetch; from parse import TABLE,text,unmangle,secs,slug,oneline,known
 TT=re.compile(r'\b(?:individual )?time[ -]?trials?\b|\bI?TTs?\b|chrono|contre',re.I); RR=re.compile(r'\broad ?race|\bRRs?\b|line race',re.I); TTT=re.compile(r'team time|\bTTT\b',re.I)
 def first(page):
+    if 'forum_breadcrumbs' not in page: return page
     """Kun det første indlæg i tråden."""
     b=page[page.find('forum_breadcrumbs'):]; i=re.search(r'#1<',b) or re.search(r'#1\b',b); j=re.search(r'>\s*#2\s*<',b)
     return b[i.start() if i else 0:j.start() if j else len(b)]
@@ -38,7 +39,7 @@ def nat(n,y):
                 if IOC.get(b[3]): ANY[a]=IOC[b[3]]
         for a,b in json.load(open('aliases.json')).get('same',{}).items(): ANY.setdefault(a,ANY.get(b))
         for a,b in json.load(open('data/ref/rider-info.json')).items(): ANY.setdefault(a,b['nat'])
-    return ANY.get(k)
+    return ANY.get(k) or json.load(open('aliases.json')).get('rider_flags',{}).get(k)
 START=[(0,2008),(4100,2009),(8000,2010),(12000,2011),(17000,2012),(27000,2013),(34000,2014),(39000,2015),(43500,2016),(48000,2017),(51000,2018),(54000,2019),(57000,2020),(59500,2021),(62300,2022),(65000,2023),(67100,2024),(71500,2025),(73516,2026)]      # hvilken sæson hører tråden til? Mesterskaberne køres sidst på sæsonen
 season=lambda t:max(y for a,y in START if t>=a)
 SKIPT=re.compile(r'^\[|discussion|sign up|qualif|track|list of|about|history|crit|sachsen|bay cycl|hill climb|announced|keirin|pursuit|sprint|mtb|heat|preliminary|olympics$|champions$|nordic and baltic|balkan|caribbean|puncheur|vlaanderen|roubaix',re.I)
@@ -66,7 +67,7 @@ def norm(rows):
         body=r[1:-1] if t is not None else r[1:]
         if len(body)>2 and re.fullmatch(r'[A-Z]{3}',body[0]): body=body[1:]
         if len(body)==3 and not known(body[1]): body=[body[1]+' '+body[0],body[2]] if slug(body[1]+' '+body[0]) in ANY else [body[0]+' '+body[1],body[2]]
-        body[0]=re.sub(r'\s*\([A-Z]{3}\)$','',body[0])
+        body[0]=re.sub(r'\s*\([A-Z]{3}\)$|\*+$','',body[0])
         v=secs(t.replace('’',"'")) if t is not None else None
         if i==0 and v is not None: lead=v; g=0
         elif t is not None: g=v if v is not None else g
@@ -85,15 +86,36 @@ def kind(title,pre,rows,lead):
     return 'RR'
 LONG={'RR':'Road Race','ITT':'Time Trial','TTT':'Team Time Trial'}
 CODES=re.compile(r'\b[A-Z]{3}\b')
+def later(page):
+    """Forfatterens egne senere opslag i tråden: enkeltstarten ligger tit i opslag nr. 2."""
+    Q=re.split(r'(?=<!--forum_thread_prepost)',page)[1:]; who=lambda q:(re.search(r'profile\.php\?lookup=(\d+)',q) or [0,0])[1]
+    return [q for q in Q[1:] if who(q)==who(Q[0]) and TABLE.search(q)]
 def read(tid,title,page):
+    """Alle løb i tråden: først det første opslag, så det, som senere opslag føjer til."""
+    out=read1(tid,title,page); top=lambda e:[(r[1],r[3]) for r in e['rows'][:4]]
+    for q in later(page):
+        for e in read1(tid,title,q,True):
+            same=[o for o in out if o['nat']==e['nat'] and o['group']==e['group']]
+            if any(top(o)==top(e) or [r[1] for r in o['rows']]==[r[1] for r in e['rows']] and len(e['rows'])>3 for o in same): continue
+            if any(o['kind']==e['kind'] for o in same):
+                k={'RR':'ITT','ITT':'RR'}.get(e['kind']); 
+                if e['group']!='nc' or not k or any(o['kind']==k for o in same) or e['sure']: continue
+                e=ev(e['season'],e['group'],e['name'].rsplit(' - ',1)[0],k,e['nat'],e['rows'],e['lead'],tid,e['posted'])
+            out.append(e)
+    for a in [e for e in out if e['group']=='nc' and e['kind']=='RR' and len(CODES.findall(title))>1]:      # en enkeltstart er aldrig længere end linjeløbet
+        b=next((e for e in out if e['nat']==a['nat'] and e['kind']=='ITT' and e['group']=='nc'),None)
+        if b and a['lead'] and b['lead'] and b['lead']>a['lead']*1.05 and a['lead']<4500: 
+            for q,k in((a,'ITT'),(b,'RR')): q.update({z:v for z,v in ev(q['season'],'nc',q['name'].rsplit(' - ',1)[0],k,q['nat'],q['rows'],q['lead'],q['tid'],q['posted']).items() if z in('id','line','name','kind')})
+    return out
+def read1(tid,title,page,more=False):
     """Ét opslag -> liste af løb: {id, name, group, kind, nat, season, rows, lead, tid, posted}"""
     y=season(tid); g=group(title,y); out=[]
     if g=='': return []
-    m=re.search(r'#1 Posted on (\d\d)-(\d\d)-(\d{4})',text(page[page.find('forum_breadcrumbs'):][:60000])); posted=f'{m[3]}-{m[2]}-{m[1]}' if m else None
+    m=re.search(r'#\d+ Posted on (\d\d)-(\d\d)-(\d{4})',text(page[0 if more else page.find('forum_breadcrumbs'):][:60000])); posted=f'{m[3]}-{m[2]}-{m[1]}' if m else None
     nat('',y); T=[]
     for pre,rows,raw in tables(page):
-        if raw and raw[0][:2]==['Country','Winner']:      # kun vindere og nr. 2 pr. land
-            k='ITT' if TT.search(pre[-60:]) else 'RR'
+        if raw and raw[0][0]=='Country' and 'Winner' in raw[0][1:3]:      # kun vindere og nr. 2 pr. land
+            q=[m.start() for m in TT.finditer(pre[-90:])]; k='ITT' if q and q[-1]>max([m.start() for m in RR.finditer(pre[-90:])],default=-1) else 'RR'
             for r in raw[1:]:
                 c=IOC.get(r[0]) or IOC.get({'ABW':'ARU','AIA':'AIA'}.get(r[0],''))
                 if c and len(r)>=3: out.append(ev(y,'nc',f'National Championships {NAME(c)}',k,c,[[i+1,r[1+2*i],r[2+2*i] if len(r)>2+2*i else '',None] for i in range((len(r)-1)//2) if r[1+2*i] not in('-','')],None,tid,posted))
@@ -101,6 +123,11 @@ def read(tid,title,page):
         if not rows or re.search(r'start ?list|favou?rites|time ?check|check ?point|intermediate|spoiler:? *$',pre[-60:],re.I) and rows[0][-1][:1].isalpha() and not GAPS.match(rows[0][-1]): continue
         if re.search('check',pre[-40:],re.I): continue
         p0=rows[0][0].rstrip('.')
+        if p0=='1' and not g and all(len(r)>=3 and all(nat(q,y) for q in r[1:]) for r in rows[:2]):      # én kolonne pr. land
+            k='ITT' if TT.search(pre[-80:]) else 'RR'
+            for j in range(1,len(rows[0])):
+                c=nat(rows[0][j],y); out.append(ev(y,'nc',f'National Championships {NAME(c)}',k,c,[[i,r[j],'',None] for i,r in enumerate([r for r in rows if len(r)>j and nat(r[j],y)==c],1)],None,tid,posted))
+            continue
         if T and p0!='1' and int(p0)>1: T[-1][1].extend(rows); continue
         if p0!='1': continue
         T.append([pre,list(rows)])
@@ -120,16 +147,20 @@ def read(tid,title,page):
             return [e]
         x=max(N,key=lambda x:(len(x[1]),)); k=kind(title,x[0],x[1],x[2])
         return [ev(y,key+('-u23' if u23 else '-b' if b else ''),name+(' U23' if u23 else ' B' if b else ''),k,None,x[1],x[2],tid,posted)]
-    multi=bool(re.search(r'mix|other|baltic|czechoslov|small countr|\bafrica\b|\(.*,|/|&|\+|PLB|LAH|south american',title,re.I)) or len(CODES.findall(title))>1
+    multi=bool(re.search(r'mix|other|minor|baltic|czechoslov|small countr|\bafrica\b|\(.*,|/|&|\+|PLB|LAH|south american',title,re.I)) or len(CODES.findall(title))>1
     KK=[kind(re.sub(r'national.*|champ.*','',title,flags=re.I)+' '+' '.join(re.findall(r'\b(?:RR|TT|ITT|Road Race|Time Trial)\b',title)),pre,R,lead) for pre,R,lead in N]
-    if len(N)==1 and y!=2014 and (y<2020 or not TT.search(title+pre)) and not TT.search(title): KK=['RR']      # ét resultat i opslaget: linjeløbet
+    if len(N)==1 and not more and y!=2014 and (y<2020 or not TT.search(title+pre)) and not TT.search(title): KK=['RR']      # ét resultat i opslaget: linjeløbet
     if len(N)==2 and KK[0]==KK[1] and all(x[2] for x in N) and not re.search(r'\b(RR|TT|ITT)\b',title):      # to løb af samme slags kan ikke passe: det længste er linjeløbet
         KK=['RR','ITT'] if N[0][2]>N[1][2] else ['ITT','RR']
     for k,(pre,R,lead) in zip(KK,N):
         ct=C.Counter(c for r in R if (c:=nat(r[1],y)))
+        R=[r for r in R if slug(r[1])!='fake-rider']; top=ct.most_common(1)[0][1] if ct else 0; multi=multi or sum(v>=2 for v in ct.values())>=3 and top<.6*sum(ct.values())
         if not ct: UNK.append((tid,title,len(R))); continue
         if not multi or len(ct)==1 or ct.most_common(1)[0][1]>=.85*len(R) and not multi:
-            c=ct.most_common(1)[0][0]; e=ev(y,'nc',f'National Championships {NAME(c)}',k,c,R,lead,tid,posted); out.append(e); continue
+            c=ct.most_common(1)[0][0]
+            al=lambda n:nat(n,y) not in(c,None) and ANY.get(slug(n))!=c
+            if al(R[0][1]): q0=[q for q in R if not al(q[1])]; g0=q0[0][3]; lead=None if lead is None or g0 is None else lead+g0; R=[[i,q[1],q[2],None if q[3] is None or g0 is None else q[3]-g0] for i,q in enumerate(q0,1)]      # udlændinge kan ikke blive mestre
+            e=ev(y,'nc',f'National Championships {NAME(c)}',k,c,R,lead,tid,posted); out.append(e); continue
         for c in ct:                             # fælles løb: bedste rytter fra hvert land er national mester
             r=[q for q in R if nat(q[1],y)==c]; g0=r[0][3]
             e=ev(y,'nc',f'National Championships {NAME(c)}',k,c,[[i,q[1],q[2],None if q[3] is None or g0 is None else q[3]-g0] for i,q in enumerate(r,1)],None if lead is None or g0 is None else lead+g0,tid,posted); e['shared']=sorted(ct); out.append(e)
@@ -137,7 +168,7 @@ def read(tid,title,page):
 UNK=[]
 def ev(y,g,name,k,c,rows,lead,tid,posted):
     i=f"{g}{'-'+slug(NAME(c)) if c else ''}-{k.lower()}"
-    return {'id':f'{y}-{i}','line':i,'name':f'{name} - {LONG[k]}','group':g,'kind':k,'nat':c,'season':y,'rows':rows,'lead':lead,'tid':tid,'posted':posted}
+    return {'id':f'{y}-{i}','line':i,'name':f'{name} - {LONG[k]}','group':g,'kind':k,'nat':c,'season':y,'rows':rows,'lead':lead,'tid':tid,'posted':posted,'sure':False}
 NATION={'Usa','USA','Great Britain','Britain','Russia','Mix','Mixed','Mixed team','World','Europe','Africa','Asia','America','Oceania','South Korea','Iran','Holland'}
 CAT={'wc':'WC','og':'OL','ec':'EC','af':'CC','as':'CC','am':'CC','oc':'CC','ic':'CC','nc':'NC'}
 def result(e):
