@@ -580,6 +580,11 @@ for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
 PUBLIC=[x for x in PUBLIC if x[0] not in EXID]
 extra.sort(key=lambda r:(-r['season'],r['name']))
 dump('champs.json',[{k:v for k,v in r.items() if k in('id','key','line','name','season','cat','nat','oneday','done','extra','gc','points','kom','youth','teams','wild','from','to','of','posted') and v is not None} for r in extra])
+XR={r['id']:r for r in extra}; MED=C.defaultdict(list)      # medaljer til landesiderne: internationale mesterskaber og Tour de l'Avenir
+for k,r in riders.items():
+    for q in r['res']:
+        if q[0] in XR and XR[q[0]]['cat']!='NC' and q[1] in('day','gc') and q[3] in(1,2,3) and q[7]!='TTT' and iso(k): MED[iso(k)].append([XR[q[0]]['season'],q[0],q[3],k,r['name']])
+dump('medals.json',{c:sorted(v,key=lambda x:(-x[0],x[1],x[2])) for c,v in MED.items()})
 dump('notes.json',PUBLIC)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])
