@@ -460,19 +460,43 @@ for (y,sl),L in MISS.items():                 # løb, hvor intet kunne læses: m
     races.append({'id':rid,'key':ck or sl,'line':line(ck or sl),'name':a['name'],'season':y,'cat':shown(plan,ck or sl,level),'nat':plan['nat'] if plan else NAT.get(line(sl)),'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':True,'of':None,'from':log[0][1],'to':log[-1][1],'posted':log[-1][-2],'gc':None,'points':None,'kom':None,'youth':None,'teams':None,'wild':[],'scale':None,'miss':1,'log':log})
     dump(f'races/{rid}.json',{**races[-1],'riders':[],'teamlist':[],'stages':stages})
 dump('missing.json',LOST)
-nb=150; nt=40;                              # faste tal: ellers flytter ryttere og hold fil, når der kommer nye til
+nb=150; nt=150;                              # faste tal: ellers flytter ryttere og hold fil, når der kommer nye til
 hsh=lambda k,n:zlib.crc32(k.encode())%n
+# Rytternes evner i hver sæsons database (18 tal, se stats() i sources.py) og hvert holds trup, også ryttere uden løbsdage.
+STAT={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data/ref/stats-*.json')}
+for q in STAT.values():
+    for k in [k for k in q if k in MERGE]: q.setdefault(MERGE[k],q.pop(k))
+SQ=C.defaultdict(dict); NOSQ=C.Counter()
+for y,f in REF.items():
+    if y not in STAT: continue
+    ids={k for k,t in teams.items() if t['season']==y}
+    G=C.defaultdict(dict)
+    for k,x in f['r'].items():
+        if x[2] and slug(x[2])!='free-agent': G[slug(x[2])][k]=x[1]
+    own={g:next((i for i in(f"{slug(f['t'][g]['name']) if g in f['t'] else g}-{y}",f'{g}-{y}') if i in ids),None) for g in G}
+    for g,L in sorted(G.items(),key=lambda q:-len(q[1])):      # skrevet anderledes i databasen: holdet findes på rytterne
+        if not own[g]:
+            n,i=max([(len(set(teams[i]['riders'])&set(L)),i) for i in ids if i not in own.values()],default=(0,None))
+            like=next(iter(difflib.get_close_matches(f'{g}-{y}',[q for q in ids if q not in own.values()],1,.86)),None)
+            if n>=3 and n>=.6*min(len(L),len(teams[i]['riders'])): own[g]=i
+            elif like: own[g]=i=like
+            else: NOSQ[(y,g)]+=len(L); continue
+            if os.environ.get('MGCS_DEBUG'): print(y,g,'=',i,n)
+        SQ[own[g]].update(L)
+if os.environ.get('MGCS_DEBUG'): print('trup uden hold',len(NOSQ),NOSQ.most_common(25))
 RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['season'],r.get('extra',0),r['from'] or '',r['log'][-1][-1] if r['log'] else 0) for r in races}      # kalenderorden
 for k,r in riders.items():
     r['res'].sort(key=lambda x:(order[x[0]],isinstance(x[1],str),x[1] if isinstance(x[1],int) else 0),reverse=True)
     if k in INFO: x=INFO[k]; r.update(nat=iso(k),born=x[4],height=x[5],weight=x[6])
     if k in EXTRA:
         r['nat']=iso(k); r['born']=r.get('born') or EXTRA[k].get('born'); r['name']=EXTRA[k].get('name',r['name'])
+    r['st']={y:STAT[y][k] for y in sorted(STAT,reverse=True) if k in STAT[y]}
     RB[hsh(k,nb)][k]=r
 for b in range(nb): dump(f'riders/{b}.json',RB[b])
 for k,t in teams.items():
     t['races']=[[r,[[k,riders[k]['name'],iso(k),*e] for k,e in sorted(E.items(),key=lambda q:(-sum(q[1][1:]),q[1][0] if isinstance(q[1][0],int) else 999))]] for r,E in sorted(t['races'].items(),key=lambda q:order[q[0]],reverse=True)]
-    t['res'].sort(key=lambda x:(x[3],x[2])); t['riders']=sorted([[a,*b,iso(a),riders[a]['pts'][str(t['season'])],riders[a]['wc'][str(t['season'])]] for a,b in t['riders'].items()],key=lambda x:(-x[7],-x[3],-x[4],-x[5],x[1])); TB[hsh(k,nt)][k]=t
+    t['res'].sort(key=lambda x:(x[3],x[2])); t['riders']=sorted([[a,*b,iso(a),riders[a]['pts'][str(t['season'])],riders[a]['wc'][str(t['season'])]] for a,b in t['riders'].items()],key=lambda x:(-x[7],-x[3],-x[4],-x[5],x[1])); y=t['season']; u={x[0] for x in t['riders']}
+    t['sq']=[[q,riders[q]['name'] if q in riders else n,0,0,0,0,iso(q),0,0,*([] if q in riders else [1])] for q,n in sorted(SQ[k].items(),key=lambda z:z[1]) if q not in u]; t['st']={q:STAT[y][q] for q in [*u,*(z[0] for z in t['sq'])] if q in STAT.get(y,{})}; TB[hsh(k,nt)][k]=t
 for b in range(nt): dump(f'teams/{b}.json',TB[b])
 def stat(r):
     by=C.defaultdict(lambda:[0,0,0,0])

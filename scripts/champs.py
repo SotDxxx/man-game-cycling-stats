@@ -139,7 +139,7 @@ def ev(y,g,name,k,c,rows,lead,tid,posted):
     i=f"{g}{'-'+slug(NAME(c)) if c else ''}-{k.lower()}"
     return {'id':f'{y}-{i}','line':i,'name':f'{name} - {LONG[k]}','group':g,'kind':k,'nat':c,'season':y,'rows':rows,'lead':lead,'tid':tid,'posted':posted}
 NATION={'Usa','USA','Great Britain','Britain','Russia','Mix','Mixed','Mixed team','World','Europe','Africa','Asia','America','Oceania','South Korea','Iran','Holland'}
-CAT={'wc':'WC','og':'OG','ec':'EC','af':'CC','as':'CC','am':'CC','oc':'CC','ic':'CC','nc':'NC'}
+CAT={'wc':'WC','og':'OL','ec':'EC','af':'CC','as':'CC','am':'CC','oc':'CC','ic':'CC','nc':'NC'}
 def result(e):
     """Løbet i samme form som de almindelige resultater. Rytterne står med det hold, de kørte for i sæsonen - aldrig med et land."""
     y=e['season']; g=e['group']; R=ref(y); rows=[]; nr={}
