@@ -476,7 +476,9 @@ cal={y:[[r['name'],r['nat'],shown(r,k,r['cls']),r.get('date'),r['stages'],k,PROF
 LINE={}; taken=set()
 for k,t in sorted(teams.items(),key=lambda q:-q[1]['season']):
     LINE.setdefault(k,k); m=set(t.get('managers') or []); dev=t.get('div')=='DEV'
-    old=[(q['season'],slug(q['name'])==slug(t['name']),len(m&set(q.get('managers') or [])),j) for j,q in teams.items() if q['season']==t['season']-1 and j not in taken and (q.get('div')=='DEV')==dev and (m&set(q.get('managers') or []) or not(m and q.get('managers')) and slug(q['name'])==slug(t['name']))]
+    real=lambda q:bool(q.get('div') or q.get('managers'))
+    if not real(t): continue              # gæstehold er ikke en del af nogens historik
+    old=[(q['season'],slug(q['name'])==slug(t['name']),len(m&set(q.get('managers') or [])),j) for j,q in teams.items() if q['season']==t['season']-1 and j not in taken and real(q) and (q.get('div')=='DEV')==dev and (m&set(q.get('managers') or []) or not(m and q.get('managers')) and slug(q['name'])==slug(t['name']))]
     if old: j=max(old)[3]; taken.add(j); LINE[j]=LINE[k]
 feed=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])[:10]
 # Hvor rytteren er nu, efter den nyeste database: hold, 'No Contract', eller 'Retired' (ikke i databasen, eller 37 år og uden kontrakt).

@@ -49,7 +49,8 @@ const seasons=I=>[...new Set(I.races.map(r=>r.season))].sort((a,b)=>b-a),pick=(I
 // 'all' er en ekstra sæson: summen af alle sæsoner. Rytter: [år, løbsdage, sejre, top 3, top 10, hold, hold-id, point, wildcard, division]
 const pickA=(I,y)=>y=='all'?'all':pick(I,y),yname=y=>y=='all'?'All time':y;
 const at=(r,y,d)=>{const S=r[2].filter(s=>(y=='all'||s[0]==y)&&(!d||s[9]==d));if(y!='all')return S[0];return S.length?['all',...[1,2,3,4].map(i=>S.reduce((a,s)=>a+s[i],0)),r[4][0],r[4][1],S.reduce((a,s)=>a+s[7],0),S.reduce((a,s)=>a+s[8],0),S[0][9]]:undefined};
-const teamsAt=(I,y,d)=>{const L=I.teams.filter(t=>(y=='all'||t[2]==y)&&(!d||t[7]==d));if(y!='all')return L;const G={};for(const t of L)(G[t[12]]??=[]).push(t);
+// Hold uden både manager og division (gæstehold, landshold) findes i resultaterne, men ikke på holdlister og i søgning
+const teamsAt=(I,y,d)=>{const L=I.teams.filter(t=>(t[7]||t[8])&&(y=='all'||t[2]==y)&&(!d||t[7]==d));if(y!='all')return L;const G={};for(const t of L)(G[t[12]]??=[]).push(t);
   return Object.values(G).map(g=>{g.sort((a,b)=>b[2]-a[2]);const n=[...g[0]];for(const i of[4,5,6,10,11])n[i]=g.reduce((a,t)=>a+t[i],0);n[0]+='--all';n[3]=g.length;return n})};
 const abar=(I,y,f)=>ybar(I,y,f).replace('</nav>',`<a href="#${f('all')}"${y=='all'?' aria-current="page"':''}>All time</a></nav>`);
 const ybar=(I,y,f)=>`<nav class="years" aria-label="Season" style="margin-bottom:12px">${seasons(I).map(s=>`<a href="#${f(s)}"${s==y?' aria-current="page"':''}>${s}</a>`).join('')}</nav>`;
@@ -303,7 +304,7 @@ addEventListener('hashchange',()=>{const r=location.hash.split('--').slice(0,2).
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href*="//pcmdaily.com"]');if(a){a.target='_blank';a.rel='noopener'}},true);
 const find=$('#find'),hits=$('#hits');let sel=-1;
 find.oninput=async()=>{const q=slug(find.value).replace(/^-|-$/g,''),I=await get('index.json');I.riders??=await get('riders.json');sel=-1;if(q.length<2){hits.hidden=true;return}
-  const H=[...Object.entries(FL).filter(([,f])=>slug(f[1]).startsWith(q)&&f[1]).slice(0,2).map(([k,f])=>['nation--'+k,f[1],'Country']),...I.races.filter(r=>r.id.includes(q)).slice(0,4).map(r=>['race--'+r.id,r.name+' '+r.season,'Race']),...I.teams.filter(t=>t[0].includes(q)).slice(0,4).map(t=>['team--'+t[0],t[1]+' '+t[2],'Team']),...[...new Map(I.teams.flatMap(t=>String(t[8]||'').split(' & ').filter(n=>n&&mk(n).includes(q)).map(n=>[mk(n),n]))).entries()].slice(0,3).map(([k,n])=>['manager--'+k,n,'Manager']),...I.riders.filter(r=>r[0].includes(q)).slice(0,8).map(r=>['rider--'+r[0],r[1],r[4][0]])].slice(0,10);
+  const H=[...Object.entries(FL).filter(([,f])=>slug(f[1]).startsWith(q)&&f[1]).slice(0,2).map(([k,f])=>['nation--'+k,f[1],'Country']),...I.races.filter(r=>r.id.includes(q)).slice(0,4).map(r=>['race--'+r.id,r.name+' '+r.season,'Race']),...I.teams.filter(t=>(t[7]||t[8])&&t[0].includes(q)).slice(0,4).map(t=>['team--'+t[0],t[1]+' '+t[2],'Team']),...[...new Map(I.teams.flatMap(t=>String(t[8]||'').split(' & ').filter(n=>n&&mk(n).includes(q)).map(n=>[mk(n),n]))).entries()].slice(0,3).map(([k,n])=>['manager--'+k,n,'Manager']),...I.riders.filter(r=>r[0].includes(q)).slice(0,8).map(r=>['rider--'+r[0],r[1],r[4][0]])].slice(0,10);
   hits.innerHTML=H.map(h=>`<li><a href="#${esc(h[0])}">${esc(h[1])}<small>${h[2]}</small></a></li>`).join('')||'<li style="padding:9px">No matches</li>';hits.hidden=false};
 find.onkeydown=e=>{const A=[...hits.querySelectorAll('a')];if(e.key=='Escape')hits.hidden=true;if(e.key=='Enter'&&A.length){location.hash=A[Math.max(0,sel)].hash;find.value='';hits.hidden=true}
   if(/^Arrow(Up|Down)$/.test(e.key)&&A.length){e.preventDefault();sel=(sel+(e.key=='ArrowDown'?1:-1)+A.length)%A.length;A.forEach((a,i)=>a.classList.toggle('on',i==sel))}};
