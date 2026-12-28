@@ -30,3 +30,11 @@ def thread(tid,force=False):
         if forum_of(decode(b)) not in FORUMS: raise ValueError(f'tråd {tid} ligger uden for de tre delfora')
         os.makedirs(CACHE,exist_ok=True); open(p,'wb').write(b)
     return decode(open(p,'rb').read())
+def rest(tid,html,force=False):
+    """Side 2 og frem, når resultatet først står dér."""
+    m=re.search(r'Page\s+\d+\s+of\s+(\d+)',re.sub('<[^>]+>|&nbsp;',' ',html)); out=''
+    for n in range(1,min(int(m[1]),4) if m else 1):
+        p=f'{CACHE}/{tid}-{n+1}.html'
+        if force or not os.path.exists(p): open(p,'wb').write(_get(f'{BASE}viewthread.php?thread_id={tid}&rowstart={20*n}'))
+        x=decode(open(p,'rb').read()); out+=x[x.find('forum_breadcrumbs'):]
+    return out

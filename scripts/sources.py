@@ -100,7 +100,7 @@ def calendar(b):
     X=sheets(b); A=next(iter(X.values())); R={}
     def cls(v):
         v=v.strip()
-        for k,rx in(('GT',r'Monuments? & GTs?$|Grand Tours$'),('GT',r'Monuments$'),('PCT GTM','PCT GTM'),('CT GTM','CT GTM'),('PTHC',r'PT ?HC$'),('PT',r'PT( stage races| classics)?$'),('C2HC','C2HC$'),('HC',r'HC( \(|$)'),('C1','C1$'),('C2','C2$')):
+        for k,rx in(('GT',r'Monuments? & GTs?$|Grand Tours$'),('GT',r'Monuments$'),('PCT GTM','PCT GTM'),('CT GTM','CT GTM'),('PTHC',r'PT ?HC$'),('PT',r'PT( stage races| classics)?$'),('C2HC','C2HC$'),('HC',r'HC( \(|$)'),('C1','C1( (africa|america|asia|europe))?$'),('C2','C2( (africa|america|asia|europe))?$')):
             if re.match(rx,v,re.I): return k
     wide=max(map(len,A)); A=[r+[None]*(wide+4-len(r)) for r in A]
     for col in range(wide):

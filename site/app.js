@@ -223,7 +223,7 @@ async race(I,id,st,kind){
     const t=s.t[kind]||{rows:[]},old=new Map((p?.t[kind]?.rows||[]).map(r=>[r[1],r])),g=new Map((s.t.gc?.rows||[]).map(r=>[r[1],r]));
     const rd=r=>R(...D.riders[r[1]])+`<small>${esc(D.teamlist[r[2]][1])}</small>`,tt=i=>T(D.teamlist[i][0],D.teamlist[i][1],D.teamlist[i][2],D.teamlist[i][3]),tm=r=>T(D.teamlist[r[2]][0],D.teamlist[r[2]][1],null,D.teamlist[r[2]][3]);
     const mv=r=>{const o=old.get(r[1]);if(!o)return'';const d=o[0]-r[0];return d>0?`<span class="up">▲${d}</span>`:d<0?`<span class="down">▼${-d}</span>`:'<span class="s">–</span>'};
-    const tv=(r,j,q)=>q==null?'':j==0?time(t.lead):q==t.rows[j-1][kind=='teams'?2:3]?'<span class="s">s.t.</span>':gap(q);
+    const tv=(r,j,q)=>q==null||j==0&&!t.lead?'':j==0?time(t.lead):q==t.rows[j-1][kind=='teams'?2:3]?'<span class="s">s.t.</span>':gap(q);
     const PC=['MG Points','n'],pp=r=>m.wild.includes(D.teamlist[r[2]][0])?wcp(r[4]):num(r[4]);
     const H={gc:[['#','p'],['+/–','p'],['Rider'],['Team','hide'],['Time','n'],PC],stage:m.oneday?[['#','p'],['Rider'],['Team','hide'],['Time','n'],PC]:[['#','p'],['GC','p'],['GC gap','n hide'],['Rider'],['Team','hide'],['Time','n'],PC],
       points:[['#','p'],['+/–','p'],['Rider'],['Team','hide'],['Points','n'],['Today','n'],PC],youth:[['#','p'],['+/–','p'],['Rider'],['Team','hide'],['Time','n'],PC],teams:[['#','p'],['+/–','p'],['Team'],['Time','n'],PC]};

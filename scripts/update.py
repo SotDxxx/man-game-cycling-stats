@@ -24,17 +24,20 @@ def wanted(t):
     n,_=title(t); s=slug(alias['races'].get(n,n))
     return not(cfg['only_races'] and s not in cfg['only_races'])
 NAMES=load('data/ref/race-names.json',{})
+KNOWN={slug(r['name']) for p in glob.glob('data/ref/calendar-*.json') for r in load(p,[])}      # rigtige løb fra andre sæsoner er ikke stavefejl
 def canon(name,y):
     """Løbets navn efter sæsonens kalender, så stavefejl i trådtitler ikke giver to løb."""
     c={slug(r['name']):r['name'] for r in load(f'data/ref/calendar-{y}.json',[])}; s=slug(name)
-    if not c or s in c or s in NAMES.values(): return name
-    line=lambda k:NAMES.get(k,k); L=[k for k in c if line(k)==line(s)] or [k for k in c if sorted(k.replace('-of-','-').split('-'))==sorted(s.replace('-of-','-').split('-'))] or difflib.get_close_matches(s,c,1,.8) or [k for k in c if len(s)>8 and k.startswith(s)]
+    if not c or s in c or s in NAMES.values() or s in KNOWN and s not in NAMES: return name
+    line=lambda k:NAMES.get(k,k); L=[k for k in c if line(k)==line(s)] or [k for k in c if sorted(k.replace('-of-','-').split('-'))==sorted(s.replace('-of-','-').split('-'))] or [k for k in c if len(s)>8 and k.startswith(s)] or difflib.get_close_matches(s,c,1,.8)
     return c[L[0]] if L else name
 def take(forum,tid,t):
     name,st=title(t); name=alias['races'].get(name,name)
     if season(tid) is None: return False
     state.setdefault('titles',{})[str(tid)]=[forum,t]
-    page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page); y=season(tid,posted)
+    page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page)
+    if not {'stage','gc','ttt'}&set(tables) and (more:=fetch.rest(tid,page,str(tid) in state['done'])): posted,tables,warn=parse(page+more)
+    y=season(tid,posted)
     if not {'stage','gc','ttt'}&set(tables):
         state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']; return True
     name=canon(name,y); p=f'data/results/{y}/{slug(name)}.json'
@@ -45,7 +48,19 @@ def take(forum,tid,t):
         for r in tb['rows']:
             if len(r)==4: r[1]=alias['riders'].get(r[1],r[1]); r[2]=alias['teams'].get(r[2],r[2])
             else: r[1]=alias['teams'].get(r[1],r[1])
-    if st=='final': tables.pop('stage',None)
+    for r in otl or []:
+        if len(r)>1: r[0]=alias['riders'].get(r[0],r[0]); r[1]=alias['teams'].get(r[1],r[1])
+    if st is not None:                                       # etapeløb: ukendte tider sættes til gruppen foran
+        for k in('stage','gc'):
+            g=0
+            for r in tables.get(k,{'rows':[]})['rows']:
+                if tables[k].get('lead') is not None and r[3] is None: r[3]=g
+                g=r[3]
+    if isinstance(st,int) and st>1 and {'stage','gc'}<=set(tables) and (tables['gc'].get('lead') or 0)>3600 and (tables['stage'].get('lead') or 0)>1.5*tables['gc']['lead']:
+        tables['stage'],tables['gc']=tables['gc'],tables['stage']; warn.append('etape og samlet stilling stod i omvendt rækkefølge')
+    if st=='final':
+        g=tables.pop('stage',None)
+        if g and 'gc' not in tables: tables['gc']=g
     if 'gc' in tables and not {'stage','ttt'}&set(tables) and st in(None,0,1):      # én fælles tabel: første etape er også den samlede stilling
         tables['stage']=json.loads(json.dumps(tables['gc']))
     if st is None and 'gc' in tables and 'stage' in tables and (not tables['gc'].get('lead') or tables['gc']['lead']<=(tables['stage'].get('lead') or 0) or len(tables['gc']['rows'])<.9*len(tables['stage']['rows'])): del tables['gc']

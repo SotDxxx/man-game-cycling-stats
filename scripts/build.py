@@ -9,10 +9,16 @@ def dump(p,o):
 shutil.rmtree(OUT,ignore_errors=True)
 REF={}
 for p in glob.glob('data/ref/2*.json'):
-    r=json.load(open(p,encoding='utf-8')); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
+    r=json.loads(re.sub(r' ?– ?',' - ',open(p,encoding='utf-8').read())); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
 NONE={'r':{},'t':{}}
 SER=json.load(open('data/ref/race-names.json')); line=lambda k:SER.get(k,k)      # samme løb under et andet navn i en anden sæson
 CAL={int(p[-9:-5]):{slug(r['name']):r for r in json.load(open(p,encoding='utf-8'))} for p in glob.glob('data/ref/calendar-*.json')}
+NAT={'tour-of-turkey':'tr','volta-ciclista-a-catalunya':'es','aca-cyclevanadzor':'am'}      # løbets land fra andre sæsoner, når kalenderen ikke har flag
+for y in sorted(CAL):
+    for k,r in CAL[y].items():
+        if r.get('nat'): NAT[line(k)]=r['nat']
+for y in CAL:
+    for k,r in CAL[y].items(): r['nat']=r.get('nat') or NAT.get(line(k))
 TTN=int(os.environ.get('TTN','5'))
 PUBLIC=[]                                  # 'Data notes' på siden: fejl i forummets egne opslag, og hvad siden gør ved dem
 for y,c in CAL.items():
@@ -40,7 +46,7 @@ def audit(R):
     if R.get('oneday') or not S: return
     many=lambda L:f"{len(L)} riders" if len(L)>3 else ', '.join(sorted(L))
     for n,T in S:
-        ab=lambda t:{r[1]:T[t]['lead']+r[3] for r in T[t]['rows']} if t in T else {}
+        ab=lambda t:{r[1]:T[t]['lead']+r[3] for r in T[t]['rows']} if t in T and 'lead' in T[t] else {}
         g,st=ab('gc'),ab('stage')
         if g and st:
             if L:=set(g)-set(st): public(R,n,'Missing riders',f"In the general classification but not in the stage result: {many(L)}.")
@@ -56,11 +62,28 @@ races=[]; notes=[]; USED=set(); CALID={}
 files=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/results/*/*.json'))]
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
 
+SAME={}
 def clean(R):
     """Ret holdnavne pr. rytter, og fjern tabeller som tydeligvis hører til et andet løb."""
     y=R['season']; ref=REF.get(y,NONE); seen=C.defaultdict(C.Counter)
+    filler=lambda x:isinstance(x,str) and re.fullmatch(r'(ct-|pct-|pt-)?z?control(-team)?',slug(x))
     for s in R['stages'].values():            # Control Team er kun fyld i simulationen og må aldrig vises
-        for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if not any(re.fullmatch(r'(ct-|pct-|pt-)?control(-team)?',slug(x)) for x in r[1:3] if isinstance(x,str))]
+        for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if not any(map(filler,r[1:3])) and r[1]]
+        if s.get('otl'): s['otl']=[r for r in s['otl'] if not any(map(filler,r))]
+    if ref['r']:                               # navne, der ikke findes i sæsonens database: byttet om, tastefejl eller ødelagte bogstaver
+        byname={}; squad=C.defaultdict(list)
+        for k,q in ref['r'].items():
+            byname.setdefault('-'.join(sorted(k.split('-'))),k)
+            if q[2]: squad[slug(q[2])].append(k)
+        for s in R['stages'].values():
+            for tb in s['tables'].values():
+                for r in tb['rows']:
+                    if len(r)!=4 or (k:=slug(r[1])) in ref['r']: continue
+                    key=(y,k,slug(r[2] or ''))
+                    if key not in SAME:
+                        m=byname.get('-'.join(sorted(k.split('-')))) or next(iter(difflib.get_close_matches(k,squad.get(slug(r[2] or ''),[]),1,.72)),None) or next(iter(difflib.get_close_matches(k,ref['r'],1,.88)),None)
+                        SAME[key]=ref['r'][m][1] if m else None
+                    if SAME[key]: r[1]=SAME[key]
     first=lambda n:slug(n).split('-')[0]
     def known(n):                              # 'SEE Turtels', 'JEWA TIROL' og lignende -> holdets rigtige navn
         if not ref['t'] or slug(n) in ref['t']: return n

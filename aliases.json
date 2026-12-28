@@ -4,9 +4,20 @@
   "Sebastian SchÜnberger": "Sebastian Schönberger",
   "Mattia Cattano": "Mattia Cattaneo",
   "Adomaitis Rojus": "Rojus Adomaitis",
-  "Firdaus Ahmad": "Ahmad Firdaus"
+  "Firdaus Ahmad": "Ahmad Firdaus",
+  "Josh Josh": "Josh Atkins",
+  "Lukasz Lukasz": "Lukasz Wisniowski",
+  "Zakkari Zakkari": "Zakkari Dempster"
  },
- "teams": {},
+ "teams": {
+  "Isostar Slovenija": "Isostar - Slovenija",
+  "Isostar - Slovenje": "Isostar - Slovenija",
+  "MOL - OVM Petrom": "MOL-OMV Petrom",
+  "World Cycling Center": "World Cycling Centre",
+  "Wiesenhof - Andrtiz": "Wiesenhof - Andritz",
+  "Bechkerovka - Petrof": "Becherovka - Petrof",
+  "OFTP Bank": "OTP Bank - Slovnaft"
+ },
  "races": {
   "Tour De San Luis": "Tour of San Luis",
   "Copenhagen-Malmo TTT": "Copenhagen - Malmö TTT",
@@ -33,6 +44,12 @@
    "tour-of-america": "HC"
   },
   "2023": {
+   "tour-of-america": "HC"
+  },
+  "2018": {
+   "tour-of-america": "HC"
+  },
+  "2019": {
    "tour-of-america": "HC"
   }
  },
