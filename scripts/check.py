@@ -4,7 +4,7 @@ bad=0
 for p in sorted(glob.glob('data/results/*/*.json')):
     R=json.load(open(p,encoding='utf-8')); S=sorted(((int(k),v) for k,v in R['stages'].items() if k.isdigit())); prev=None; n=ok=0; odd=[]; out={}
     for k,s in S:
-        T=s['tables']; ab=lambda t:{(r[1],r[2]):T[t]['lead']+r[3] for r in T[t]['rows']} if t in T and 'lead' in T[t] else {}
+        T=s['tables']; ab=lambda t:{(r[1],r[2]):(T[t]['lead'] or 0)+r[3] for r in T[t]['rows'] if len(r)==4 and r[3] is not None} if t in T and 'lead' in T[t] else {}
         g,st=ab('gc'),ab('stage')
         if set(g)!=set(st) and g: odd.append((k,'gc og etape har ikke samme ryttere',list(set(g)^set(st))[:4]))
         if prev:
