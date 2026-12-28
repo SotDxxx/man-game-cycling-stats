@@ -1,5 +1,5 @@
 """Mesterskaber og Tour de l'Avenir (delforum 45). Et opslag kan rumme både linjeløb og enkeltstart og flere lande på én gang."""
-import collections as C,html,json,os,re,sys
+import glob,collections as C,html,json,os,re,sys
 sys.path.insert(0,os.path.dirname(__file__))
 import fetch; from parse import TABLE,text,unmangle,secs,slug,oneline,known
 TT=re.compile(r'\b(?:individual )?time[ -]?trials?\b|\bI?TTs?\b|chrono|contre',re.I); RR=re.compile(r'\broad ?race|\bRRs?\b|line race',re.I); TTT=re.compile(r'team time|\bTTT\b',re.I)
@@ -190,6 +190,7 @@ def save(d,i):
     p=f"data/champs/{d['season']}/{i}.json"; old=json.load(open(p,encoding='utf-8')) if os.path.exists(p) else None
     if old and old['oneday'] and i!='x':
         a,b=(len(q['stages']['1']['tables'].get('stage',{}).get('rows',[])) for q in(old,d))
+        if old['stages']['1'].get('wl'): a=0
         if a>b and old['stages']['1']['tid']!=d['stages']['1']['tid']: return
     os.makedirs(os.path.dirname(p),exist_ok=True); json.dump(d,open(p,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 def avenir(tid,title,page):
@@ -225,6 +226,17 @@ def take(t,n):
     X=read(t,n,page)
     for e in X: d=result(e); save(d,e['line'])
     return len(X)
+def fill():
+    """Nationale mestre, som kun findes i winlisten. Et resultat fra forummet går altid forud."""
+    n=0; day={}
+    for p in glob.glob('data/champs/2*/nc-*.json'):
+        s=json.load(open(p,encoding='utf-8'))['stages']['1']; y=int(p.split(os.sep)[-2])
+        if s.get('posted') and not s.get('wl'): day[y]=max(day.get(y,''),s['posted'])
+    for y,c,k,r,t in json.load(open('data/ref/nc-winlist.json',encoding='utf-8')):
+        e=ev(y,'nc',f'National Championships {NAME(c)}',k,c,[[1,r,t,None]],None,None,day.get(y,f'{y}-12-01')); p=f"data/champs/{y}/{e['line']}.json"
+        if os.path.exists(p): continue
+        d=result(e); d['stages']['1']['wl']=1; n+=1; json.dump(d,open(p,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
+    return n
 if __name__=='__main__':
     import argparse; a=argparse.ArgumentParser(); a.add_argument('--all',action='store_true',help='læs alle kendte tråde igen'); a=a.parse_args()
     P='data/champs/threads.json'; K=json.load(open(P,encoding='utf-8')) if os.path.exists(P) else {}; old=set(K); lost=set(K.get('_lost',[])) if 0 else set()
@@ -238,3 +250,4 @@ if __name__=='__main__':
     os.makedirs('data/champs',exist_ok=True); json.dump(K,open(P,'w',encoding='utf-8'),ensure_ascii=False,indent=0)
     M='data/champs/unread.json'; u=json.load(open(M,encoding='utf-8')) if os.path.exists(M) and not a.all else []; json.dump(u+no,open(M,'w',encoding='utf-8'),ensure_ascii=False)
     print(len(todo),'tråde,',ok,'resultater, uden resultat:',len(no)); [print('OBS ukendt land',q) for q in UNK]
+    print(fill(),'mestre fra winlisten')

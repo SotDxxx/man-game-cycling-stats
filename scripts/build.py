@@ -351,6 +351,7 @@ for R in map(clean,files):
             tb[k]={'rows':rows,**({'lead':t['lead']} if 'lead' in t else {})}
         out=[k for k,j in lastseen.items() if j==i-1 and j<len(here)] if i<len(here) and i else []
         st={'n':n,'tid':s['tid'],'date':when[id(s)],'posted':s['posted'],'type':s['type'],'t':tb}
+        if s.get('wl'): st['note']='Only the winner is known. The name is from a season win list, as the result has not been found on the forum.'
         if nt:=PATCH.get(str(s['tid']),{}).get('note'): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Wrong table',nt])
         for z in('nations','shared'):
             if z in s: st[z]=s[z]
@@ -484,7 +485,7 @@ for y,f in REF.items():
             if os.environ.get('MGCS_DEBUG'): print(y,g,'=',i,n)
         SQ[own[g]].update(L)
 if os.environ.get('MGCS_DEBUG'): print('trup uden hold',len(NOSQ),NOSQ.most_common(25))
-RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['season'],r.get('extra',0),r['from'] or '',r['log'][-1][-1] if r['log'] else 0) for r in races}      # kalenderorden
+RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['season'],r.get('extra',0),r['from'] or '',(r['log'][-1][-1] or 0) if r['log'] else 0) for r in races}      # kalenderorden
 for k,r in riders.items():
     r['res'].sort(key=lambda x:(order[x[0]],isinstance(x[1],str),x[1] if isinstance(x[1],int) else 0),reverse=True)
     if k in INFO: x=INFO[k]; r.update(nat=iso(k),born=x[4],height=x[5],weight=x[6])
@@ -506,7 +507,7 @@ def stat(r):
         if x[7]!='TTT': q[1]+=x[3]==1; q[2]+=x[3]<=3; q[3]+=x[3]<=10
     return by
 extra=[r for r in races if r.get('extra')]; races=[r for r in races if not r.get('extra')]
-races.sort(key=lambda r:r['log'][-1][-1] if r['log'] else 0,reverse=True)
+races.sort(key=lambda r:(r['log'][-1][-1] or 0) if r['log'] else 0,reverse=True)
 # index.json er lille og hentes altid; ryttere.json (stor) kun når en side skal bruge den.
 cal={y:[[r['name'],r['nat'],shown(r,k,r['cls']),r.get('date'),r['stages'],k,PROF.get(y,{}).get(k,{}).get('n',0),CALID.get((y,k)),line(k)] for k,r in sorted(c.items(),key=lambda q:q[1].get('date') or [99])] for y,c in CAL.items() if y>=max(r['season'] for r in races) or any(r['season']==y for r in races)}
 # Et holds historik følger manageren: hvert hold kobles til højst ét hold i sæsonen lige før. Holder en manager pause og vender tilbage, er det et nyt hold. Udviklingshold og andre hold holdes adskilt.
@@ -559,16 +560,21 @@ CY=max(CAL); DN=[r for r in races if r['season']==CY and r['cal'] and r['from']]
 left=[r for k,r in CAL[CY].items() if r.get('date') and r['date'][0]<=last and not any(q['id']==CALID.get((CY,k)) and q['done'] for q in races)]
 END=(CY*12+last-1 if last and not left else CY*12+last-2) if last else max(r['season'] for r in races)*12+11
 def coef(k): p=[0,0,0]; [p.__setitem__((END-m)//12,p[(END-m)//12]+v) for m,v in WP[k].items() if m is not None and 0<=END-m<36]; return p
-CO=lambda p:round((6*p[0]+3*p[1]+p[2])/10,1); WR=[]; WT=C.defaultdict(lambda:[0,0,0,0]); WN=C.defaultdict(lambda:[0,0,0,0])
+CO=lambda p:round((6*p[0]+3*p[1]+p[2])/10,1); WR=[]; WN=C.defaultdict(lambda:[0,0,0,0])
 for k,x in REF[NY]['r'].items():
     k=MERGE.get(k,k); n,i=status(k)
     if n=='Retired': continue
     p=coef(k); dv=REF[NY]['t'].get(slug(n),{}).get('div')
     if n!='No Contract':
-        for q in(WT[n,i,dv],WN[iso(k)]): q[0]+=1; q[1]+=p[0]; q[2]+=p[1]; q[3]+=p[2]
+        q=WN[iso(k)]; q[0]+=1; q[1]+=p[0]; q[2]+=p[1]; q[3]+=p[2]
     if any(p): WR.append([k,riders[k]['name'],iso(k),n,i,dv,*p,CO(p)])
+LP=C.defaultdict(C.Counter)            # hold: point, holdet selv har hentet, også under tidligere navne
+for y in PT:
+    for (t,m,c),v in PT[y].items():
+        if t in teams and m: LP[LINE[t]][y*12+m-1]+=v[0]
+WP.update({('hold',t):LP[LINE[t]] for t in teams}); WT=[[k,t['name'],t.get('nat'),t['div'],' & '.join(t.get('managers',[])),*(p:=coef(('hold',k))),CO(p)] for k,t in teams.items() if t['season']==NY and t.get('div') in('PT','PCT','CT')]
 WR.sort(key=lambda x:(-x[-1],x[1])); ym=lambda m:[m//12,m%12+1]
-dump('world.json',{'per':[[ym(END-12*j-11),ym(END-12*j)] for j in range(3)],'r':WR,'t':sorted([[i,n,REF[NY]['t'].get(slug(n),{}).get('nat',[None])[0] if i not in teams else teams[i].get('nat'),d,' & '.join(teams[i].get('managers',[])) if i in teams else '',*v,CO(v[1:])] for (n,i,d),v in WT.items()],key=lambda x:-x[-1]),'c':sorted([[c,*v,CO(v[1:]),round(CO(v[1:])/v[0],1)] for c,v in WN.items() if c],key=lambda x:-x[-2])})
+dump('world.json',{'per':[[ym(END-12*j-11),ym(END-12*j)] for j in range(3)],'r':WR,'t':sorted(WT,key=lambda x:-x[-1]),'c':sorted([[c,*v,CO(v[1:]),round(CO(v[1:])/v[0],1)] for c,v in WN.items() if c],key=lambda x:-x[-2])})
 print('verdensrangliste til og med',ym(END),len(WR),len(WT),len(WN),'uden land',WN.get(None))
 for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
 PUBLIC=[x for x in PUBLIC if x[0] not in EXID]
