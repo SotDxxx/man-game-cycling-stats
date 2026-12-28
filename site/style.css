@@ -77,3 +77,4 @@ th button{all:unset;cursor:pointer;padding:4px 0}th button:focus-visible{outline
 @media(max-width:640px){.src thead{display:none}.src tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.src td{display:block;border:0;padding:3px 0}.src td[data-t]:before{content:attr(data-t) ': ';font-weight:600}.src tbody tr:nth-child(even){background:none}}
 @media(max-width:640px){header nav{overflow-x:auto;scrollbar-width:none;justify-content:flex-start;max-width:100%;margin-inline:-6px}header nav a{flex:none;padding-inline:7px;font-size:15px}.cats td:nth-child(2){overflow-wrap:normal;word-break:normal}.cats td,.cats th{font-size:15px}}
 .ret,td small.ret{color:light-dark(#8b9599,#7d888d);font-style:italic}.nc,td small.nc{color:light-dark(#96590a,#e0a355)}
+.champ section a.s{margin-left:6px}

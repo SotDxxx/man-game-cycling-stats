@@ -1,5 +1,5 @@
 """Laver de færdige datafiler, som hjemmesiden læser: site/data/."""
-import collections as C,datetime as D,difflib,glob,json,math,os,re,shutil,sys,zlib
+import collections as C,copy,datetime as D,difflib,glob,json,math,os,re,shutil,sys,zlib
 sys.path.insert(0,os.path.dirname(__file__)); from parse import slug; import points as P
 alias=json.load(open('aliases.json',encoding='utf-8'))
 cfg=json.load(open('config.json')); FLAG=json.load(open('data/ref/countries.json')); OUT='site/data'
@@ -91,6 +91,8 @@ for R in files:                           # stavefejl i opslagene rettes til ryt
             if q[2]=='AGRICOLE': q[2]='Credit Agricole'
         for q in s.get('otl',[]):
             if (k:=slug(q[0])) in MERGE: q[0]=NM[MERGE[k]]
+files+=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/champs/2*/*.json'))]      # mesterskaber og Tour de l'Avenir: vises, men tæller ikke med
+LANDS={**{v[1].lower():k for k,v in FLAG['flags'].items()},'usa':'us','great britain':'gb','russia':'ru'}; EXID=set(); SNAP=None
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
 
 def repair(R,ref):
@@ -264,6 +266,8 @@ def solo(s,km):
     return bool(km and km<=15 or big<.2 and (km and km<=60 or re.search(r'chrono|(^|-)itt($|-)',s.get('race',''))) or st['lead']<1200 or st['lead']<4800 and (same<.5 or big<.2))
 for t,(nm,y,st,fo,posted) in sorted(json.load(open('data/state.json')).get('missing',{}).items(),key=lambda q:int(q[0])): MISS[(y,slug(nm))].setdefault(1 if st is None else st,{'tid':int(t),'posted':posted,'one':st is None,'name':nm,'cat':{28:'PT/PTHC',37:'HC/C1',124:'C2HC/C2'}[fo]})
 for R in map(clean,files):
+    X=R.get('extra')
+    if X and SNAP is None: SNAP=copy.deepcopy(teams)
     audit(R); y=R['season']; ref=REF.get(y,NONE); sl=slug(R['name']); rid=f'{y}-{sl}'
     for n,s in R['stages'].items():           # etaperesultatet er en kopi af den samlede stilling
         T=s['tables']
@@ -276,6 +280,7 @@ for R in map(clean,files):
             else: public(R,n,'Wrong table','The stage result in the post is a copy of the general classification. The real stage result is unknown, so no stage points are given.')
     for n,s in R['stages'].items():           # holdtidskørsel, hvor opslaget kun har en rytterliste: holdets tid er den femte rytters
         T=s['tables']
+        if R.get('extra') and R.get('oneday'): continue
         if not(s['type']=='TTT' or 'ttt' in sl.split('-') and n=='1') or 'ttt' in T or 'stage' not in T: continue
         s['type']='TTT'; by={}
         for r in T['stage']['rows']: by.setdefault(r[2],[]).append(r[3])
@@ -285,7 +290,8 @@ for R in map(clean,files):
     S=sorted((int(k),v) for k,v in R['stages'].items() if k.isdigit()); final=R['stages'].get('final')
     if not S and not final: continue
     last=S[-1][1] if S else final
-    ck,plan=planned(y,sl); USED.add((y,ck))
+    ck,plan=(sl,None) if X else planned(y,sl); USED.add((y,ck))
+    if X: EXID.add(rid)
     want=plan['stages'] if plan else cfg['stages'].get(sl); one=R.get('oneday',False)
     quiet=(D.date.fromisoformat(newest)-D.date.fromisoformat(last['posted'])).days
     done=bool(one or final or (S[-1][0]>=want if want else quiet>7))
@@ -299,14 +305,14 @@ for R in map(clean,files):
         k=tid(t); q=teams[k]; g=ref['t'].get(slug(t),{}); q['name']=t; q['season']=y
         q.update(div=g.get('div'),managers=g.get('managers',[]),since=g.get('since'),nat=(g.get('nat') or [None])[0]); return ti.setdefault(k,len(ti))
     def rx(n,t):
-        n=NM[MERGE[slug(n)]] if slug(n) in MERGE else n; k=slug(n); T=tx(t); riders[k]['name']=INFO[k][1] if k in INFO else n; riders[k]['teams'][str(y)]=[t,tid(t)]
+        n=NM[MERGE[slug(n)]] if slug(n) in MERGE else n; k=slug(n); T=tx(t); riders[k]['name']=INFO[k][1] if k in INFO else n; riders[k]['teams'][str(y)]=[t,tid(t)] if not X else riders[k]['teams'].get(str(y),[t,tid(t)])
         return ri.setdefault(k,len(ri)),T
     # Kategorien kommer altid fra sæsonens kalender. Står løbet der ikke, gættes der ikke: forummets kategori vises, og der gives ingen point.
     allt={tid(r[2]):ref['t'].get(slug(r[2]),{}).get('div') for _,s in S for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[])}
     level=R.get('class') or R['cat']
     if y<2014 and level=='PT/PTHC': level='PT'                     # ProTour HC fandtes ikke endnu
     if plan: level={'GT':'PT','Monument':'PT','PCT GTM':'HC','CT GTM':'C2'}.get(plan['cls'],plan['cls'])     # kalenderen er facit
-    elif CAL.get(y): notes.append(f"{R['name']} {y} findes ikke i kalenderen; kategori {level} er forummets"); PUBLIC.append([rid,y,None,None,'Class','The race is not in the season calendar. The forum category is shown and no MG Points are given.'])
+    elif CAL.get(y) and not X: notes.append(f"{R['name']} {y} findes ikke i kalenderen; kategori {level} er forummets"); PUBLIC.append([rid,y,None,None,'Class','The race is not in the season calendar. The forum category is shown and no MG Points are given.'])
     cat=shown(plan,ck or sl,level)
     guest=({'PT':('PCT','CT','DEV'),'PTHC':('CT','DEV')} if P.scale(y) else {}).get(level,())
     wild=[t for t,d in allt.items() if d in guest]
@@ -315,12 +321,12 @@ for R in map(clean,files):
         ld=next((s['tables'][k].get('lead') for k in('stage','ttt') if k in s['tables']),0) or 0
         if n in KM and ld>120 and not 15<=KM[n]/ld*3600<=70: ODD.append([rid,n,KM.pop(n),ld])
     for n,s in S:
-        if s['type']!='TTT':
+        if s['type']!='TTT' and not(X and one):
             s['race']=sl if one else ''
             t='ITT' if solo(s,KM.get(n)) else None
             if t!=s['type']: TYPED.append([y,R['name'],n,s['type'],t,KM.get(n),s['tables'].get('stage',{}).get('lead')])
             s['type']=t
-    SC=P.scale(y); cs,cd,ct=P.columns(sl,level); nopay={t for t,d in allt.items() if d is None}
+    SC=None if X else P.scale(y); cs,cd,ct=P.columns(sl,level); nopay={t for t,d in allt.items() if d is None}
     def entry(k,t): return teams[t]['races'].setdefault(rid,{}).setdefault(k,[None,0,0,0,0,0,0])
     def give(k,t,parts):
         v=sum(parts.values())
@@ -346,6 +352,8 @@ for R in map(clean,files):
         out=[k for k,j in lastseen.items() if j==i-1 and j<len(here)] if i<len(here) and i else []
         st={'n':n,'tid':s['tid'],'date':when[id(s)],'posted':s['posted'],'type':s['type'],'t':tb}
         if nt:=PATCH.get(str(s['tid']),{}).get('note'): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Wrong table',nt])
+        for z in('nations','shared'):
+            if z in s: st[z]=s[z]
         if out: st['dnf']=[list(rx(*here[i-1][k])) for k in out]
         if one:                             # endagsløb: uden for tidsgrænsen
             for nm,tn in s.get('otl',[]):
@@ -375,7 +383,7 @@ for R in map(clean,files):
                         if v:=(tie(T2,r,T[kind]['rows'],'lead') if kind in('points','kom') else P.at(T2,r[0],'lead')):
                             pay[slug(r[1])][3]+=v
                             if tid(r[2]) not in nopay: tb[kind]['rows'][j].append(v)      # MG Points vises på fanen
-        num='day' if one else n; ttt=s['type']=='TTT'; gc={slug(r[1]):r[0] for r in T.get('gc',{}).get('rows',[])}
+        num='day' if one else n; ttt=s['type']=='TTT' and not(X and one); gc={slug(r[1]):r[0] for r in T.get('gc',{}).get('rows',[])}
         tp={}                              # holdtidskørsel: holdets placering gælder alle dets ryttere
         if ttt:
             for r in (T['ttt']['rows'] if 'ttt' in T else [[r[0],r[2],r[3]] for r in T.get('stage',{'rows':[]})['rows']]): tp.setdefault(tid(r[1]),(r[0],r[2]))
@@ -420,13 +428,14 @@ for R in map(clean,files):
     def head(k): return who(fin[k]['rows'][0]) if fin.get(k,{}).get('rows') and fin[k]['rows'][0][0]<2 else None      # listen kan begynde ved nr. 11, når top 10 kun var et billede
     def win(s):
         T=s['tables']
+        if s.get('nations'): t=s['nations'][0][1]; return [None,None,t,FLAG['ioc'].get(t) or LANDS.get(t.lower())]
         if s['type']=='TTT' and {'ttt','stage'}&set(T):
             t=T['ttt']['rows'][0][1] if 'ttt' in T else T['stage']['rows'][0][2]; return [None,None,t,teams[tid(t)].get('nat')]
         return who(T['stage']['rows'][0]) if 'stage' in T and T['stage']['rows'][0][0]<2 else [None]*4
     log=[[n,when[id(s)],*win(s),s['type'],s['posted'],s['tid']] for n,s in S]
     for n,s in S:                             # etaper, der er på siden, men uden (helt) resultat
         T=s['tables']; f='stage' if 'stage' in T else 'ttt' if 'ttt' in T else None
-        if not f or T[f]['rows'][0][0]>1: LOST.append([y,R['name'],None if one else n,s['tid'],'none' if not f else T[f]['rows'][0][0],'gc' in T])
+        if not X and (not f or T[f]['rows'][0][0]>1): LOST.append([y,R['name'],None if one else n,s['tid'],'none' if not f else T[f]['rows'][0][0],'gc' in T])
     if not one:
         nums=[n for n,_ in S]; ms={n:m for n,m in MISS.pop((y,sl),{}).items() if n not in nums and not m['one']}; top=max(nums+list(ms),default=0)
         for n in range(1,top):
@@ -435,10 +444,11 @@ for R in map(clean,files):
             i=sum(e[0]!='final' and e[0]<n for e in log); dt=str(d0+D.timedelta(days=n-1)) if d0 else m['posted']
             log.insert(i,[n,dt,None,None,None,None,None,m['posted'],m['tid'] or (log[i-1][-1] if i else 0)]); stages.insert(i,{'n':n,'tid':m['tid'],'date':dt,'posted':m['posted'],'type':None,'t':{},'miss':1}); LOST.append([y,R['name'],n,m['tid'],'none',False])
     CALID[(y,ck)]=rid
-    races.append({'id':rid,'key':ck or sl,'line':line(ck or sl),'name':R['name'],'season':y,'cat':cat,'nat':plan['nat'] if plan else NAT.get(line(sl)),'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':done,'of':want,'from':when[id(S[0][1] if S else final)],'to':when[id(last)],'posted':last['posted'],
+    races.append({'id':rid,'key':ck or sl,'line':line(ck or sl),'name':R['name'],'season':y,'cat':cat,'nat':R.get('nat') if X else plan['nat'] if plan else NAT.get(line(sl)),**({'extra':1} if X else {}),'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':done,'of':want,'from':when[id(S[0][1] if S else final)],'to':when[id(last)],'posted':last['posted'],
       'gc':log[0][2:6] if one else head('gc'),'points':head('points'),'kom':head('kom'),'youth':head('youth'),'teams':(lambda t:[t,teams[tid(t)].get('nat')])(fin['teams']['rows'][0][1]) if 'teams' in fin else None,'km':KM or None,'wild':wild,'scale':((ct if S and S[0][1]['type']=='TTT' else cd) if one else cs) if SC else None,'log':log})
     dump(f'races/{rid}.json',{**races[-1],'riders':[[k,riders[k]['name'],iso(k)] for k in ri],'teamlist':[[k,teams[k]['name'],teams[k].get('nat'),k in wild] for k in ti],'stages':stages})
 
+if SNAP is not None: teams.clear(); teams.update(SNAP)
 for (y,sl),L in MISS.items():                 # løb, hvor intet kunne læses: med på siden, så opslaget kan findes
     rid=f'{y}-{sl}'
     if any(r['id']==rid for r in races): continue
@@ -452,7 +462,7 @@ for (y,sl),L in MISS.items():                 # løb, hvor intet kunne læses: m
 dump('missing.json',LOST)
 nb=150; nt=40;                              # faste tal: ellers flytter ryttere og hold fil, når der kommer nye til
 hsh=lambda k,n:zlib.crc32(k.encode())%n
-RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['from'],r['log'][-1][-1] if r['log'] else 0) for r in races}      # kalenderorden
+RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['season'],r.get('extra',0),r['from'] or '',r['log'][-1][-1] if r['log'] else 0) for r in races}      # kalenderorden
 for k,r in riders.items():
     r['res'].sort(key=lambda x:(order[x[0]],isinstance(x[1],str),x[1] if isinstance(x[1],int) else 0),reverse=True)
     if k in INFO: x=INFO[k]; r.update(nat=iso(k),born=x[4],height=x[5],weight=x[6])
@@ -467,10 +477,11 @@ for b in range(nt): dump(f'teams/{b}.json',TB[b])
 def stat(r):
     by=C.defaultdict(lambda:[0,0,0,0])
     for x in r['res']:
-        if x[1] in('points','kom','youth','teams') or x[3]=='DNF': continue
+        if x[0] in EXID or x[1] in('points','kom','youth','teams') or x[3]=='DNF': continue
         q=by[int(x[0][:4])]; q[0]+=x[1]!='gc'
         if x[7]!='TTT': q[1]+=x[3]==1; q[2]+=x[3]<=3; q[3]+=x[3]<=10
     return by
+extra=[r for r in races if r.get('extra')]; races=[r for r in races if not r.get('extra')]
 races.sort(key=lambda r:r['log'][-1][-1] if r['log'] else 0,reverse=True)
 # index.json er lille og hentes altid; ryttere.json (stor) kun når en side skal bruge den.
 cal={y:[[r['name'],r['nat'],shown(r,k,r['cls']),r.get('date'),r['stages'],k,PROF.get(y,{}).get(k,{}).get('n',0),CALID.get((y,k)),line(k)] for k,r in sorted(c.items(),key=lambda q:q[1].get('date') or [99])] for y,c in CAL.items() if y>=max(r['season'] for r in races) or any(r['season']==y for r in races)}
@@ -491,9 +502,12 @@ def status(k):
     if not x[2] or slug(x[2])=='free-agent':
         b=D.date.fromisoformat(x[4]) if x[4] else today; return ['Retired' if today.year-b.year-((today.month,today.day)<(b.month,b.day))>=37 else 'No Contract',None]
     t=tkey(x[2]); n=REF[NY]['t'][t]['name'] if t else x[2]; i=f'{slug(n)}-{NY}'; return [n,i if i in teams else None]
-RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k)] for k,r in riders.items()],key=lambda x:x[1])
+RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),*([1] if all(x[0] in EXID for x in r['res']) and r['res'] else [])] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
 for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
+PUBLIC=[x for x in PUBLIC if x[0] not in EXID]
+extra.sort(key=lambda r:(-r['season'],r['name']))
+dump('champs.json',[{k:v for k,v in r.items() if k in('id','key','line','name','season','cat','nat','oneday','done','extra','gc','points','kom','youth','teams','wild','from','to','of','posted') and v is not None} for r in extra])
 dump('notes.json',PUBLIC)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])
