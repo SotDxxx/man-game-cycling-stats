@@ -69,3 +69,5 @@ th button{all:unset;cursor:pointer;padding:4px 0}th button:focus-visible{outline
 .log .yh th{padding:14px 8px 4px;font-size:16px;text-align:left;border-bottom:2px solid var(--line);background:none}
 .cls{width:auto;min-width:min(100%,640px)}.cls td,.cls th{white-space:nowrap}.cls td:not(:first-child),.cls th:not(:first-child){text-align:center;min-width:64px}.cls .in{font-weight:700}.cls tfoot td{font-weight:700;border-top:2px solid var(--line)}.scroll{overflow-x:auto}
 @media(max-width:640px){.cls th:first-child,.cls td:first-child{position:sticky;left:0;background:inherit;min-width:150px;white-space:normal;z-index:1}.cls tr{background:var(--bg)}}
+
+[hidden]{display:none!important}

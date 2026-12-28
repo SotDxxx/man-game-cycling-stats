@@ -1,70 +1,98 @@
 {
-  "_only_races": "only_races: null = alle løb. forums styrer hvilke af de tre delfora der hentes fra.",
-  "only_races": null,
-  "season_starts": [
-    [
-      34000,
-      2014
-    ],
-    [
-      39000,
-      2015
-    ],
-    [
-      44000,
-      2016
-    ],
-    [
-      48000,
-      2017
-    ],
-    [
-      51000,
-      2018
-    ],
-    [
-      54000,
-      2019
-    ],
-    [
-      57000,
-      2020
-    ],
-    [
-      59500,
-      2021
-    ],
-    [
-      62500,
-      2022
-    ],
-    [
-      65000,
-      2023
-    ],
-    [
-      67000,
-      2024
-    ],
-    [
-      70000,
-      2025
-    ],
-    [
-      73516,
-      2026
-    ]
+ "_only_races": "only_races: null = alle løb. forums styrer hvilke af de tre delfora der hentes fra.",
+ "only_races": null,
+ "season_starts": [
+  [
+   0,
+   2007
   ],
-  "stages": {
-    "giro-d-italia": 21,
-    "tour-de-france": 21,
-    "vuelta-a-espana": 21
-  },
-  "daily_max_threads": 40,
-  "recheck_days": 4,
-  "forums": [
-    28,
-    37,
-    124
+  [
+   2000,
+   2008
+  ],
+  [
+   4000,
+   2009
+  ],
+  [
+   8000,
+   2010
+  ],
+  [
+   12000,
+   2011
+  ],
+  [
+   18000,
+   2012
+  ],
+  [
+   27000,
+   2013
+  ],
+  [
+   34000,
+   2014
+  ],
+  [
+   39000,
+   2015
+  ],
+  [
+   44000,
+   2016
+  ],
+  [
+   48000,
+   2017
+  ],
+  [
+   51000,
+   2018
+  ],
+  [
+   54000,
+   2019
+  ],
+  [
+   57000,
+   2020
+  ],
+  [
+   59500,
+   2021
+  ],
+  [
+   62500,
+   2022
+  ],
+  [
+   65000,
+   2023
+  ],
+  [
+   67000,
+   2024
+  ],
+  [
+   70000,
+   2025
+  ],
+  [
+   73516,
+   2026
   ]
+ ],
+ "stages": {
+  "giro-d-italia": 21,
+  "tour-de-france": 21,
+  "vuelta-a-espana": 21
+ },
+ "daily_max_threads": 40,
+ "recheck_days": 4,
+ "forums": [
+  28,
+  37,
+  124
+ ]
 }

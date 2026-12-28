@@ -23,10 +23,11 @@ def wanted(t):
     if re.search(r'rankings? archive|at a glance|^pt rankings',t,re.I): return False
     n,_=title(t); s=slug(alias['races'].get(n,n))
     return not(cfg['only_races'] and s not in cfg['only_races'])
-NAMES=load('data/ref/race-names.json',{})
+NAMES=load('data/ref/race-names.json',{}); OLDN=load('data/ref/old-names.json',{})      # titler 2007-2012, hvor der ingen kalender er at rette efter
 KNOWN={slug(r['name']) for p in glob.glob('data/ref/calendar-*.json') for r in load(p,[])}      # rigtige løb fra andre sæsoner er ikke stavefejl
 def canon(name,y):
     """Løbets navn efter sæsonens kalender, så stavefejl i trådtitler ikke giver to løb."""
+    if y<2013: name=OLDN.get(slug(name),name)
     c={slug(r['name']):r['name'] for r in load(f'data/ref/calendar-{y}.json',[])}; s=slug(name)
     if not c or s in c or s in NAMES.values() or s in KNOWN and s not in NAMES: return name
     line=lambda k:NAMES.get(k,k); L=[k for k in c if line(k)==line(s)] or [k for k in c if sorted(k.replace('-of-','-').split('-'))==sorted(s.replace('-of-','-').split('-'))] or [k for k in c if len(s)>8 and k.startswith(s)] or difflib.get_close_matches(s,c,1,.8)
@@ -35,8 +36,10 @@ def take(forum,tid,t):
     name,st=title(t); name=alias['races'].get(name,name)
     if season(tid) is None: return False
     state.setdefault('titles',{})[str(tid)]=[forum,t]
-    page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page)
-    if not {'stage','gc','ttt'}&set(tables) and (more:=fetch.rest(tid,page,str(tid) in state['done'])): posted,tables,warn=parse(page+more)
+    page=fetch.thread(tid,force=str(tid) in state['done']); posted,tables,warn=parse(page,st=='final')
+    if (pa:=load('data/ref/patches.json',{}).get(str(tid))) and pa['from'] in tables:
+        old=tables.pop(pa['from']); tables[pa['to']]={**old,'lead':None,'rows':pa['top']+old['rows']}
+    if not {'stage','gc','ttt'}&set(tables) and (more:=fetch.rest(tid,page,str(tid) in state['done'])): posted,tables,warn=parse(page+more,st=='final')
     y=season(tid,posted)
     if not {'stage','gc','ttt'}&set(tables):
         state['problems'][str(tid)]=[t,'ingen læsbar resultattabel']; return True
@@ -56,8 +59,9 @@ def take(forum,tid,t):
             for r in tables.get(k,{'rows':[]})['rows']:
                 if tables[k].get('lead') is not None and r[3] is None: r[3]=g
                 g=r[3]
-    if isinstance(st,int) and st>1 and {'stage','gc'}<=set(tables) and (tables['gc'].get('lead') or 0)>3600 and (tables['stage'].get('lead') or 0)>1.5*tables['gc']['lead']:
+    if isinstance(st,int) and st>1 and {'stage','gc'}<=set(tables) and ((tables['gc'].get('lead') or 0)>3600 or tables['gc'].get('lead') and (tables['stage'].get('lead') or 0)>32400) and (tables['stage'].get('lead') or 0)>1.5*tables['gc']['lead']:
         tables['stage'],tables['gc']=tables['gc'],tables['stage']; warn.append('etape og samlet stilling stod i omvendt rækkefølge')
+    if isinstance(st,int) and st>1 and 'stage' in tables and 'gc' not in tables and (tables['stage'].get('lead') or 0)>32400: tables['gc']=tables.pop('stage')      # ingen etape varer ni timer
     if st=='final':
         g=tables.pop('stage',None)
         if g and 'gc' not in tables: tables['gc']=g
