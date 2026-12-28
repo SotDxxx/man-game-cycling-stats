@@ -29,6 +29,10 @@ jobs:
         if: github.event_name != 'push'
         env: {BACKFILL: '${{ inputs.backfill || 0 }}'}
         run: python scripts/update.py --backfill "$BACKFILL"
+      - name: Hent nye mesterskaber og Tour de l'Avenir
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python scripts/champs.py
       - name: Læs længden på nye løbsprofiler
         if: github.event_name != 'push'
         continue-on-error: true
