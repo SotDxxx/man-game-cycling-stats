@@ -29,7 +29,7 @@ const ds=d=>day(d).replace(/ \d+$/,'');
 const dm=d=>d.slice(8)+'.'+d.slice(5,7);
 const page=(t,sub,body,band='',crumb='')=>{main.dataset.band=band;document.title=(t=='Man-Game Cycling Stats'?'':t+' | ')+'Man-Game Cycling Stats';main.innerHTML=`<div class="title"><div class="wrap"><h1>${esc(t)}${crumb}</h1>${sub?`<p>${sub}</p>`:''}</div></div><div class="wrap">${Z?'<p class="note">No MG Points for this season: the official points scale or race calendar has not been found. Results and wins are complete as far as the forum posts allow.</p>':''}${body}</div>`;fold()};
 // Kun de fem nyeste sæsoner vises som faner; resten ligger i en liste. Er en ældre sæson valgt, står den i listen.
-const fold=()=>main.querySelectorAll('nav.years').forEach(n=>{const A=[...n.querySelectorAll('a')].filter(a=>/^20\d\d$/.test(a.textContent.trim())).slice(5);if(A.length<1)return;
+const fold=()=>main.querySelectorAll('nav.years').forEach(n=>{const A=[...n.querySelectorAll('a')].filter(a=>/^20\d\d\b/.test(a.textContent.trim())).slice(5);if(A.length<1)return;
   const s=document.createElement('select'),on=A.find(a=>a.hasAttribute('aria-current'));s.setAttribute('aria-label','Older seasons');s.className=on?'older on':'older';
   s.append(new Option('More','',!on,!on));if(on)s.options[0].hidden=true;for(const a of A)s.append(new Option(a.textContent.trim(),a.hash,a==on,a==on));A[0].before(s);A.forEach(a=>a.remove());s.onchange=()=>{if(s.value)location.hash=s.value}});
 const km=v=>v?(+v).toFixed(1).replace(/\.0$/,'')+' km':'–',kmOf=(m,n)=>n=='day'?m.km?.[1]:typeof n=='number'?m.km?.[n]:0;
@@ -54,6 +54,8 @@ const teamsAt=(I,y,d)=>{const L=I.teams.filter(t=>(t[7]||t[8])&&(y=='all'||t[2]=
   return Object.values(G).map(g=>{g.sort((a,b)=>b[2]-a[2]);const n=[...g[0]];for(const i of[4,5,6,10,11])n[i]=g.reduce((a,t)=>a+t[i],0);n[0]+='--all';n[3]=g.length;return n})};
 const abar=(I,y,f)=>ybar(I,y,f).replace('</nav>',`<a href="#${f('all')}"${y=='all'?' aria-current="page"':''}>All time</a></nav>`);
 const ybar=(I,y,f)=>`<nav class="years" aria-label="Season" style="margin-bottom:12px">${seasons(I).map(s=>`<a href="#${f(s)}"${s==y?' aria-current="page"':''}>${s}</a>`).join('')}</nav>`;
+// Nyeste sæson først; har en manager flere hold samme år, står det aktive hold før udviklingsholdet
+const DO=['PT','PCT','CT',undefined,null,'','DEV'],prime=(a,b)=>b[2]-a[2]||DO.indexOf(a[7])-DO.indexOf(b[7])||b[10]-a[10];
 const CATS=['GT','MON','PT','PTHC','PCT GTM','HC','C1','CT GTM','C2HC','C2','HC/C1','C2HC/C2'],CNAME={GT:'Grand Tours',MON:'Monuments'};
 // Alle løb nogensinde, samlet på tværs af sæsoner (også når løbet har skiftet navn). now = kategorien i den nyeste kalender.
 const lines=I=>{if(I.ln)return I.ln;const M=new Map(),y0=Math.max(...Object.keys(I.cal)),g=k=>M.get(k)||M.set(k,{key:k,y:{},n:0,first:9999,last:0,win:'',now:'',name:'',nat:'',href:'',d:[99,0]}).get(k);
@@ -121,7 +123,7 @@ stats(I,yy){const y=pickA(I,yy),B=(t,i)=>`<section><h2>${t}</h2>${tbl([['#','p']
   page('Statistics',`${y=='all'?'All time':'Season '+y}. Stage results and final general classifications both count.`,`${abar(I,y,s=>'stats--'+s)}<div class="half">${B('Most wins',2)}${B('Most top-3 places',3)}${B('Most top-10 places',4)}<section><h2>Teams by wins</h2>${tbl([['#','p'],['Team'],['Wins','n'],['Top 10','n']],teamsAt(I,y).sort((a,b)=>b[4]-a[4]||b[6]-a[6]).slice(0,20).map((t,i)=>[i+1,T(t[0],t[1],t[9]),t[4],t[6]]))}</section></div>`)},
 managers(I,yy='all'){const y=pickA(I,yy),st=I.mflt??={q:'',by:'p',dir:-1},M={};
   for(const t of I.teams)if(y=='all'||t[2]==y)for(const n of String(t[8]||'').split(' & ').filter(Boolean)){const m=M[mk(n)]??={k:mk(n),name:n,T:[],p:0,w:0,t10:0};m.T.push(t);m.p+=t[10];m.w+=t[4];m.t10+=t[6]}
-  const L=Object.values(M);for(const m of L){m.T.sort((a,b)=>b[2]-a[2]);m.team=m.T[0][1];m.s=new Set(m.T.map(t=>t[2])).size}
+  const L=Object.values(M);for(const m of L){m.T.sort(prime);m.team=m.T[0][1];m.s=new Set(m.T.map(t=>t[2])).size}
   page('Managers','Co-managed teams count for each manager.',`${abar(I,y,s=>'managers--'+s)}<form class="flt" id="mf"><label class="wide">Manager or team<input id="m-q" type="search" placeholder="Name" autocomplete="off" value="${esc(st.q)}"></label></form><p class="note" id="cnt" aria-live="polite"></p><div id="list"></div>`,'plain');
   const C=[['name','Manager',''],['team',y=='all'?'Latest team':'Team','hide'],...(y=='all'?[['s','Seasons','n hide']]:[]),['w','Wins','n'],['t10','Top 10','n hide'],['p','MG Points','n']];
   const draw=()=>{const q=mk(st.q||' ').replace('%20',''),X=L.filter(m=>!st.q||m.k.includes(q)||m.T.some(t=>slug(t[1]).includes(q))).sort((a,b)=>(typeof a[st.by]=='string'?a[st.by].localeCompare(b[st.by]):a[st.by]-b[st.by])*st.dir||b.p-a.p);
@@ -130,7 +132,7 @@ managers(I,yy='all'){const y=pickA(I,yy),st=I.mflt??={q:'',by:'p',dir:-1},M={};
   $('#mf').oninput=e=>{st.q=e.target.value;draw()};$('#mf').onsubmit=e=>e.preventDefault();
   $('#list').onclick=e=>{const b=e.target.closest('[data-by]');if(!b)return;const i=b.dataset.by;st.dir=st.by==i?-st.dir:i=='name'||i=='team'?1:-1;st.by=i;draw();main.querySelector(`[data-by=${i}]`).focus()};
   draw()},
-async manager(I,k){const L=I.teams.filter(t=>boss(t,k)).sort((a,b)=>b[2]-a[2]||b[10]-a[10]);if(!L.length)return V.none();return V.span(I,L,k,String(L[0][8]).split(' & ').find(n=>mk(n)==k))},
+async manager(I,k){const L=I.teams.filter(t=>boss(t,k)).sort(prime);if(!L.length)return V.none();return V.span(I,L,k,String(L[0][8]).split(' & ').find(n=>mk(n)==k))},
 async span(I,L,k,name){if(!name)return V.none();
   const D=await Promise.all(L.map(async t=>(await get(`teams/${crc(t[0])%I.tb}.json`))[t[0]])),race=id=>I.races.find(r=>r.id==id),sum=i=>L.reduce((a,t)=>a+t[i],0);
   const pos=t=>t[7]&&!NP.includes(t[2])?rank(I,t[2],t[7]).findIndex(x=>x[0]==t[0])+1:0,Q={};

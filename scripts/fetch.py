@@ -1,8 +1,9 @@
-"""Henter tråde fra KUN de tre tilladte delfora på pcmdaily.com.
+"""Henter tråde fra KUN de tilladte delfora på pcmdaily.com.
 Alle tråde gemmes lokalt, så samme side ikke hentes to gange, og der er pause mellem hvert kald."""
 import codecs,html,os,re,subprocess,time
 BASE='https://pcmdaily.com/forum/'
 FORUMS={28:'PT/PTHC',37:'HC/C1',124:'C2HC/C2'}
+ALLOWED={**FORUMS,45:'Other'}      # 45: mesterskaber og Tour de l'Avenir (hentes af champs.py)
 DELAY=float(os.environ.get('MGCS_DELAY','2'))
 CACHE=os.environ.get('MGCS_CACHE','cache')
 # Forummet blander utf-8 og windows-1252 på samme side: læs utf-8, og fald tilbage tegn for tegn.
@@ -16,7 +17,7 @@ def _get(u):
     return r.stdout
 def listing(forum,row=0):
     """[(tråd-id, titel)] for én side af et delforum."""
-    if forum not in FORUMS: raise ValueError('ikke tilladt delforum')
+    if forum not in ALLOWED: raise ValueError('ikke tilladt delforum')
     x=decode(_get(f'{BASE}viewforum.php?forum_id={forum}&rowstart={row}'))
     return [(int(a),html.unescape(b).strip()) for a,b in re.findall(r"viewthread\.php\?thread_id=(\d+)'[^>]*>([^<]+)",x)]
 def forum_of(page):
@@ -27,7 +28,7 @@ def thread(tid,force=False):
     p=f'{CACHE}/{tid}.html'
     if force or not os.path.exists(p):
         b=_get(f'{BASE}viewthread.php?thread_id={tid}')
-        if forum_of(decode(b)) not in FORUMS: raise ValueError(f'tråd {tid} ligger uden for de tre delfora')
+        if forum_of(decode(b)) not in ALLOWED: raise ValueError(f'tråd {tid} ligger uden for de tilladte delfora')
         os.makedirs(CACHE,exist_ok=True); open(p,'wb').write(b)
     return decode(open(p,'rb').read())
 def rest(tid,html,force=False):
