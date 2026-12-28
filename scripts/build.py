@@ -528,6 +528,48 @@ def status(k):
     t=tkey(x[2]); n=REF[NY]['t'][t]['name'] if t else x[2]; i=f'{slug(n)}-{NY}'; return [n,i if i in teams else None]
 RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),*([1] if all(x[0] in EXID for x in r['res']) and r['res'] else [])] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
+# Ranglister pr. måned og kategori: point (uden wildcard) og sejre, lagt sammen pr. rytter og hold. Måned 0: løbet har ingen dato i kalenderen.
+RI={r['id']:r for r in races}; mon=lambda i,d:int(d[5:7]) if RI[i]['cal'] and d else 0; iswin=lambda q:q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int))
+PR=C.defaultdict(lambda:C.defaultdict(lambda:[0,0])); PT=C.defaultdict(lambda:C.defaultdict(lambda:[0,0])); RDV={(k,q[0]):q[9] for k,_,Q,*_ in RL for q in Q}; WP=C.defaultdict(C.Counter)
+for k,r in riders.items():
+    for q in r['res']:
+        if q[0] in EXID or q[3]=='DNF': continue
+        i=q[0]; y=RI[i]['season']; c=RI[i]['cat']; m=mon(i,q[2]); v=0 if q[6] in RI[i]['wild'] else q[8] or 0; w=iswin(q) and q[7]!='TTT'
+        if v or w: x=PR[y][k,m,c]; x[0]+=v; x[1]+=w
+        if v: PT[y][q[6],m,c][0]+=v; WP[k][y*12+m-1 if m else None]+=v
+for t,q in teams.items():
+    for x in q['res']:
+        if iswin(x) and x[0] in RI: PT[q['season']][t,mon(x[0],x[2]),RI[x[0]]['cat']][1]+=1
+AR=C.defaultdict(lambda:[0,0]); AT=C.defaultdict(lambda:[0,0])
+for y in PR:
+    dump(f'pts/{y}.json',{'r':[[*a,*b] for a,b in PR[y].items()],'t':[[*a,*b] for a,b in PT[y].items()]})
+    for (k,m,c),v in PR[y].items(): q=AR[k,RDV.get((k,y)) or '',c]; q[0]+=v[0]; q[1]+=v[1]
+    for (t,m,c),v in PT[y].items():
+        if t in teams: q=AT[LINE[t],teams[t].get('div') or '',c]; q[0]+=v[0]; q[1]+=v[1]
+dump('pts/all.json',{'r':[[*a,*b] for a,b in AR.items()],'t':[[*a,*b] for a,b in AT.items()]})
+for y in PR:                                  # kontrol: summerne skal give de samme totaler som ranglisterne
+    S=C.Counter(); W=C.Counter()
+    for (t,_,_),v in PT[y].items(): S[t]+=v[0]; W[t]+=v[1]
+    if bad:=[t for t,q in teams.items() if q['season']==y and (S[t]!=q['pts'] or W[t]!=q['tot'][0])]: print('OBS pts: hold',y,len(bad),bad[:3])
+    S=C.Counter(); W=C.Counter()
+    for (k,_,_),v in PR[y].items(): S[k]+=v[0]; W[k]+=v[1]
+    if bad:=[k for k,_,Q,*_ in RL for q in Q if q[0]==y and (q[7]!=S[k] or q[2]!=W[k])]: print('OBS pts: ryttere',y,len(bad),bad[:3])
+# MG World Rankings: 0,6 x point i de seneste 12 hele måneder + 0,3 x de 12 før + 0,1 x de 12 før det. En måned er med, når alle dens løb er kørt.
+CY=max(CAL); DN=[r for r in races if r['season']==CY and r['cal'] and r['from']]; last=max(int(r['log'][-1][1][5:7]) if r['log'] else r['cal'][0] for r in DN) if DN else 0
+left=[r for k,r in CAL[CY].items() if r.get('date') and r['date'][0]<=last and not any(q['id']==CALID.get((CY,k)) and q['done'] for q in races)]
+END=(CY*12+last-1 if last and not left else CY*12+last-2) if last else max(r['season'] for r in races)*12+11
+def coef(k): p=[0,0,0]; [p.__setitem__((END-m)//12,p[(END-m)//12]+v) for m,v in WP[k].items() if m is not None and 0<=END-m<36]; return p
+CO=lambda p:round((6*p[0]+3*p[1]+p[2])/10,1); WR=[]; WT=C.defaultdict(lambda:[0,0,0,0]); WN=C.defaultdict(lambda:[0,0,0,0])
+for k,x in REF[NY]['r'].items():
+    k=MERGE.get(k,k); n,i=status(k)
+    if n=='Retired': continue
+    p=coef(k); dv=REF[NY]['t'].get(slug(n),{}).get('div')
+    if n!='No Contract':
+        for q in(WT[n,i,dv],WN[iso(k)]): q[0]+=1; q[1]+=p[0]; q[2]+=p[1]; q[3]+=p[2]
+    if any(p): WR.append([k,riders[k]['name'],iso(k),n,i,dv,*p,CO(p)])
+WR.sort(key=lambda x:(-x[-1],x[1])); ym=lambda m:[m//12,m%12+1]
+dump('world.json',{'per':[[ym(END-12*j-11),ym(END-12*j)] for j in range(3)],'r':WR,'t':sorted([[i,n,REF[NY]['t'].get(slug(n),{}).get('nat',[None])[0] if i not in teams else teams[i].get('nat'),d,' & '.join(teams[i].get('managers',[])) if i in teams else '',*v,CO(v[1:])] for (n,i,d),v in WT.items()],key=lambda x:-x[-1]),'c':sorted([[c,*v,CO(v[1:]),round(CO(v[1:])/v[0],1)] for c,v in WN.items() if c],key=lambda x:-x[-2])})
+print('verdensrangliste til og med',ym(END),len(WR),len(WT),len(WN),'uden land',WN.get(None))
 for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
 PUBLIC=[x for x in PUBLIC if x[0] not in EXID]
 extra.sort(key=lambda r:(-r['season'],r['name']))
