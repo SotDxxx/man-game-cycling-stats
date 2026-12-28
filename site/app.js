@@ -299,6 +299,8 @@ async function go(again){fresh=!!again;
 }
 let prev='';
 addEventListener('hashchange',()=>{const r=location.hash.split('--').slice(0,2).join();go().then(()=>{if(r!=prev||!r.startsWith('#race'))scrollTo(0,0);prev=r})});
+// Links til forummet åbner i en ny fane, så man bliver på siden
+document.addEventListener('click',e=>{const a=e.target.closest?.('a[href*="//pcmdaily.com"]');if(a){a.target='_blank';a.rel='noopener'}},true);
 const find=$('#find'),hits=$('#hits');let sel=-1;
 find.oninput=async()=>{const q=slug(find.value).replace(/^-|-$/g,''),I=await get('index.json');I.riders??=await get('riders.json');sel=-1;if(q.length<2){hits.hidden=true;return}
   const H=[...Object.entries(FL).filter(([,f])=>slug(f[1]).startsWith(q)&&f[1]).slice(0,2).map(([k,f])=>['nation--'+k,f[1],'Country']),...I.races.filter(r=>r.id.includes(q)).slice(0,4).map(r=>['race--'+r.id,r.name+' '+r.season,'Race']),...I.teams.filter(t=>t[0].includes(q)).slice(0,4).map(t=>['team--'+t[0],t[1]+' '+t[2],'Team']),...[...new Map(I.teams.flatMap(t=>String(t[8]||'').split(' & ').filter(n=>n&&mk(n).includes(q)).map(n=>[mk(n),n]))).entries()].slice(0,3).map(([k,n])=>['manager--'+k,n,'Manager']),...I.riders.filter(r=>r[0].includes(q)).slice(0,8).map(r=>['rider--'+r[0],r[1],r[4][0]])].slice(0,10);

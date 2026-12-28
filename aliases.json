@@ -181,12 +181,40 @@
   "sam-gaze": "samuel-gaze",
   "luis-fernando-lopez-nolasco": "luis-enrique-lopez-nolasco",
   "adomaitis-rojus": "rojus-adomaitis",
-  "firdaus-ahmad": "ahmad-firdaus"
+  "firdaus-ahmad": "ahmad-firdaus",
+  "aleksandr-topchanuyk": "artem-topchanyuk",
+  "victor-kononenko": "mykhaylo-kononenko",
+  "guillermo-bongiorno": "ruben-bongiorno",
+  "david-dario-cioni": "dario-david-cioni",
+  "andy-bajadali": "andrew-bajadali",
+  "william-frishkorn": "will-frischkorn"
  },
  "_same": "Samme rytter skrevet på to måder (stavefejl på forummet eller navneskift i databasen): variant -> rigtig side",
  "rider_flags": {
   "jakob-piil": "dk",
   "hamish-haynes": "gb",
   "jose-vicente-garcia-acosta": "es"
+ },
+ "surnames": {
+  "2010": {
+   "roche": "nicolas-roche",
+   "gaywood": "simon-gaywood",
+   "vandenbroeck": "jurgen-van-den-broeck",
+   "gianni": "francesco-ginanni",
+   "sanchez": "samuel-sanchez-gonzalez",
+   "de-heas": "kenny-de-haes"
+  },
+  "2011": {
+   "tenerio": "justo-tenorio",
+   "vinter": "troels-vinther"
+  }
+ },
+ "season_teams": {
+  "2008": {
+   "team-slipstream": "Slipstream"
+  },
+  "2012": {
+   "alstorm-bic-pro-cycling": "Alstom - Bic"
+  }
  }
 }

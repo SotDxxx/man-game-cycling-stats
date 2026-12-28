@@ -9,8 +9,15 @@ def dump(p,o):
 shutil.rmtree(OUT,ignore_errors=True)
 REF={}
 for p in glob.glob('data/ref/2*.json'):
-    r=json.loads(re.sub(r' ?– ?',' - ',open(p,encoding='utf-8').read())); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
+    r=json.loads(re.sub(r'\[/?url[^\]]*\]','',re.sub(r' ?– ?',' - ',open(p,encoding='utf-8').read()))); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
 NONE={'r':{},'t':{}}
+ST=alias.get('season_teams',{})            # samme hold skrevet på to måder i en sæson
+for y,q in ST.items():
+    r=REF[int(y)]
+    for k,n in q.items():
+        if k in r['t']: t=r['t'].pop(k); t['name']=n; r['t'][slug(n)]=t
+        for x in r['r'].values():
+            if slug(x[2] or '')==k: x[2]=n
 SER=json.load(open('data/ref/race-names.json')); line=lambda k:SER.get(k,k)      # samme løb under et andet navn i en anden sæson
 CAL={int(p[-9:-5]):{slug(r['name']):r for r in json.load(open(p,encoding='utf-8'))} for p in glob.glob('data/ref/calendar-*.json')}
 NAT={**json.load(open('data/ref/race-countries.json')),'tour-of-turkey':'tr','volta-ciclista-a-catalunya':'es','aca-cyclevanadzor':'am'}      # løbets land fra andre sæsoner, når kalenderen ikke har flag
@@ -30,19 +37,20 @@ PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data
 def planned(y,sl):
     """Løbet i sæsonens kalender. Små staveforskelle ('Tour du Romandie') accepteres."""
     c=CAL.get(y,{}); m=sl if sl in c else next((k for k in c if line(k)==line(sl)),None) or next(iter(difflib.get_close_matches(sl,c,1,.8)),None); return m,c.get(m)
-SAME=alias.get('same',{})                  # én side pr. rytter, også når navnet er stavet på flere måder
+MERGE=alias.get('same',{})                  # én side pr. rytter, også når navnet er stavet på flere måder
 NM={}
 for y in sorted(REF):
     for k,x in REF[y]['r'].items():
-        if k not in SAME: NM[k]=x[1]
+        if k not in MERGE: NM[k]=x[1]
 for y in REF:
     q=REF[y]['r']
-    for k in [k for k in q if k in SAME]:
-        x=list(q.pop(k)); x[1]=NM[SAME[k]]; q.setdefault(SAME[k],x)
+    for k in [k for k in q if k in MERGE]:
+        x=list(q.pop(k)); x[1]=NM[MERGE[k]]; q.setdefault(MERGE[k],x)
 INFO={}                                   # nyeste oplysninger om hver rytter
 for y in sorted(REF):
     for k,x in REF[y]['r'].items(): INFO[k]=x
-iso=lambda k:alias.get('rider_flags',{}).get(k) or (FLAG['ioc'].get(INFO[k][3]) if k in INFO else None)
+EXTRA=json.load(open('data/ref/rider-info.json')) if os.path.exists('data/ref/rider-info.json') else {}      # fødselsdato og land slået op for ryttere, databaserne mangler
+iso=lambda k:alias.get('rider_flags',{}).get(k) or EXTRA.get(k,{}).get('nat') or (FLAG['ioc'].get(INFO[k][3]) if k in INFO else None)
 riders=C.defaultdict(lambda:{'name':'','teams':{},'res':[],'pts':C.Counter(),'wc':C.Counter()})
 teams=C.defaultdict(lambda:{'name':'','season':0,'riders':{},'res':[],'tot':[0,0,0],'pts':0,'wc':0,'races':{}})
 def public(R,n,what,text): PUBLIC.append([f"{R['season']}-{slug(R['name'])}",R['season'],n,R['stages'][str(n)]['tid'],what,text])
@@ -70,14 +78,19 @@ def audit(R):
             if k not in T: public(R,n,'Missing table',f"The final {KN[k]} classification is not in the post, so no MG Points are given for it.")
 races=[]; notes=[]; USED=set(); CALID={}
 files=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/results/*/*.json'))]
+for R in files:
+    if q:=ST.get(str(R['season'])):
+        for s in R['stages'].values():
+            for r in [r for t in s['tables'].values() for r in t['rows']]+[r for r in s.get('otl') or [] if len(r)>1]:
+                i=2 if len(r)==4 else 1; r[i]=q.get(slug(str(r[i])),r[i])
 for R in files:                           # stavefejl i opslagene rettes til rytterens rigtige navn
     for s in R['stages'].values():
         for q in [r for t in s['tables'].values() for r in t['rows'] if len(r)==4]:
-            if (k:=slug(q[1])) in SAME: q[1]=NM[SAME[k]]
+            if (k:=slug(q[1])) in MERGE: q[1]=NM[MERGE[k]]
             if q[1]=='Bernhard' and q[2].startswith('Eisel '): q[1],q[2]='Bernhard Eisel',q[2][6:].title()
             if q[2]=='AGRICOLE': q[2]='Credit Agricole'
         for q in s.get('otl',[]):
-            if (k:=slug(q[0])) in SAME: q[0]=NM[SAME[k]]
+            if (k:=slug(q[0])) in MERGE: q[0]=NM[MERGE[k]]
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
 
 def repair(R,ref):
@@ -152,12 +165,21 @@ def clean(R):
             for r in s.get('otl') or []:
                 if len(r)>1: r[1]=nice(r[1])
     if y<2014 and ref['r']:
+        only=[s for s in R['stages'].values() if s['type']=='TTT' and 'ttt' in s['tables'] and 'stage' not in s['tables']]
         repair(R,ref)
+        for s in only:                         # en rytterliste uden hold blev læst som en holdliste: ikke en holdtidskørsel
+            if 'stage' in s['tables'] and 'ttt' not in s['tables']: s['type']=None
         for s in R['stages'].values():
             for t in s['tables'].values():
                 for r in t['rows']:
                     if len(r)==4 and NOTEAM.fullmatch(str(r[2] or '').strip()): r[2]='Unknown team'
                     if len(r)==4 and str(r[2]).startswith('zU23_'): r[2]=r[2][5:]
+    for q in alias.get('surnames',{}).get(str(y),{}).items():          # opslag med kun efternavn eller forkert fornavn: afgjort ud fra resten af løbet
+        x=ref['r'].get(q[1])
+        for s in R['stages'].values():
+            for t in s['tables'].values():
+                for r in t['rows']:
+                    if len(r)==4 and slug(r[1])==q[0] and x: r[1]=x[1]; r[2]=x[2]
     if ref['r']:                               # navne, der ikke findes i sæsonens database: byttet om, tastefejl eller ødelagte bogstaver
         byname={}; squad=C.defaultdict(list)
         for k,q in ref['r'].items():
@@ -276,7 +298,7 @@ for R in map(clean,files):
         k=tid(t); q=teams[k]; g=ref['t'].get(slug(t),{}); q['name']=t; q['season']=y
         q.update(div=g.get('div'),managers=g.get('managers',[]),since=g.get('since'),nat=(g.get('nat') or [None])[0]); return ti.setdefault(k,len(ti))
     def rx(n,t):
-        n=NM[SAME[slug(n)]] if slug(n) in SAME else n; k=slug(n); T=tx(t); riders[k]['name']=INFO[k][1] if k in INFO else n; riders[k]['teams'][str(y)]=[t,tid(t)]
+        n=NM[MERGE[slug(n)]] if slug(n) in MERGE else n; k=slug(n); T=tx(t); riders[k]['name']=INFO[k][1] if k in INFO else n; riders[k]['teams'][str(y)]=[t,tid(t)]
         return ri.setdefault(k,len(ri)),T
     # Kategorien kommer altid fra sæsonens kalender. Står løbet der ikke, gættes der ikke: forummets kategori vises, og der gives ingen point.
     allt={tid(r[2]):ref['t'].get(slug(r[2]),{}).get('div') for _,s in S for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[])}
@@ -432,6 +454,8 @@ RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['from'],r['log
 for k,r in riders.items():
     r['res'].sort(key=lambda x:(order[x[0]],isinstance(x[1],str),x[1] if isinstance(x[1],int) else 0),reverse=True)
     if k in INFO: x=INFO[k]; r.update(nat=iso(k),born=x[4],height=x[5],weight=x[6])
+    if k in EXTRA:
+        r['nat']=iso(k); r['born']=r.get('born') or EXTRA[k].get('born'); r['name']=EXTRA[k].get('name',r['name'])
     RB[hsh(k,nb)][k]=r
 for b in range(nb): dump(f'riders/{b}.json',RB[b])
 for k,t in teams.items():

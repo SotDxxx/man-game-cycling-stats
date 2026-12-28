@@ -261,8 +261,8 @@ def stage_type(tb):
     """Holdtidskørsel kendes på holdlisten; enkeltstart gættes ud fra kort vindertid og få i samme tid."""
     st=tb.get('stage')
     if 'ttt' in tb or st and sum(r[0]==1 for r in st['rows'])>3: return 'TTT'
-    if st and len(st['rows'])>=20 and len({r[2] for r in st['rows'][:5]})==1 and st['rows'][4][3] is not None and st['rows'][4][3]<=5: return 'TTT'      # samme hold på de fem første pladser
-    if st and len(st['rows'])>=20 and st['rows'][9][3] is not None and st['rows'][9][3]<=2 and len({r[2] for r in st['rows'][:10]})==2: return 'TTT'     # to hold side om side øverst
+    if st and len(st['rows'])>=20 and len({r[2] for r in st['rows'][:5]})==1 and st['rows'][0][2] and st['rows'][4][3] is not None and st['rows'][4][3]<=5: return 'TTT'      # samme hold på de fem første pladser
+    if st and len(st['rows'])>=20 and st['rows'][9][3] is not None and st['rows'][9][3]<=2 and len({r[2] for r in st['rows'][:10]})==2 and all(r[2] for r in st['rows'][:10]): return 'TTT'     # to hold side om side øverst
     if not st or not st.get('lead'): return None
     r=[x[3] for x in st['rows']]; same=sum(a==b for a,b in zip(r,r[1:]))/max(1,len(r)-1)
     if st['lead']<80*60 and same<.5: return 'ITT'
