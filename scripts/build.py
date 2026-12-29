@@ -11,11 +11,6 @@ REF={}
 for p in glob.glob('data/ref/2*.json'):
     r=json.loads(re.sub(r'\[/?url[^\]]*\]','',re.sub(r' ?– ?',' - ',open(p,encoding='utf-8').read()))); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
 NONE={'r':{},'t':{}}
-TF=json.load(open('data/ref/team-flags.json',encoding='utf-8'))      # hold uden flag i kilderne: sat ud fra navn, forummets holdliste for 2012 eller rytternes lande
-for q in REF.values():
-    for k,t in q['t'].items():
-        if not t.get('nat') and k in TF: t['nat']=[TF[k]]
-        if t.get('managers')==['n','a']: t.update(managers=[],div=None)      # "n/a": pladsholdere for ryttere uden hold, ikke rigtige hold
 ST=alias.get('season_teams',{})            # samme hold skrevet på to måder i en sæson
 for y,q in ST.items():
     r=REF[int(y)]
@@ -42,6 +37,11 @@ PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data
 def planned(y,sl):
     """Løbet i sæsonens kalender. Små staveforskelle ('Tour du Romandie') accepteres."""
     c=CAL.get(y,{}); m=sl if sl in c else next((k for k in c if line(k)==line(sl)),None) or next(iter(difflib.get_close_matches(sl,c,1,.8)),None); return m,c.get(m)
+TF=json.load(open('data/ref/team-flags.json',encoding='utf-8'))      # hold uden flag i kilderne: sat ud fra navn, forummets holdliste for 2012 eller rytternes lande
+for q in REF.values():
+    for k,t in q['t'].items():
+        if not t.get('nat') and k in TF: t['nat']=[TF[k]]
+        if t.get('managers')==['n','a']: t.update(managers=[],div=None)      # "n/a": pladsholdere for ryttere uden hold, ikke rigtige hold
 MERGE=alias.get('same',{})                  # én side pr. rytter, også når navnet er stavet på flere måder
 NM={}
 for y in sorted(REF):
@@ -366,7 +366,7 @@ for R in map(clean,files):
                 tn=ref['t'].get(slug(tn),{'name':tn})['name']; st.setdefault('dnf',[]).append(list(rx(nm,tn))); riders[slug(nm)]['res'].append([rid,'day',when[id(s)],'DNF',None,None,tid(tn),s['type']])
         stages.append(st)
         if n=='final': continue
-        pay=C.defaultdict(C.Counter)                    # point på denne etape: (rytter, hold) -> point
+        wear=C.defaultdict(lambda:[0,0]); pay=C.defaultdict(C.Counter)                    # point på denne etape: (rytter, hold) -> point
         if SC and cs:
             order=[(slug(r[1]),tid(r[2])) for r in (T.get('stage') or T.get('gc') or {'rows':[]})['rows']]; src=(T.get('stage') or {'rows':[]})['rows']; own={}
             if s['type']=='TTT':
@@ -387,7 +387,7 @@ for R in map(clean,files):
                 for kind,T2 in(('gc',SC['stage'][cs]),('points',SC['jersey'][cs]),('kom',SC['jersey'][cs]),('youth',SC['youth'][cs])):
                     for j,r in enumerate(T.get(kind,{}).get('rows',[])[:5]):
                         if v:=(tie(T2,r,T[kind]['rows'],'lead') if kind in('points','kom') else P.at(T2,r[0],'lead')):
-                            pay[slug(r[1])][3]+=v
+                            pay[slug(r[1])][3]+=v; wear[slug(r[1])][kind in('points','kom')]+=v      # trøjedage: [GC og ungdom, point og bjerg]
                             if tid(r[2]) not in nopay: tb[kind]['rows'][j].append(v)      # MG Points vises på fanen
         num='day' if one else n; ttt=s['type']=='TTT' and not(X and one); gc={slug(r[1]):r[0] for r in T.get('gc',{}).get('rows',[])}
         tp={}                              # holdtidskørsel: holdets placering gælder alle dets ryttere
@@ -399,7 +399,7 @@ for R in map(clean,files):
         for r in (T.get('stage') or (T.get('gc') if ttt else None) or {'rows':[]})['rows']:
             k=slug(r[1]); t=tid(r[2]); p,g=(tp.get(t,(None,None)) if ttt else (r[0],r[3]))
             if p is None: continue
-            riders[k]['res'].append([rid,num,when[id(s)],p,gc.get(k),g,t,s['type'],give(k,t,pay.pop(k,{}))])
+            riders[k]['res'].append([rid,num,when[id(s)],p,gc.get(k),g,t,s['type'],give(k,t,pay.pop(k,{}))]+([wear[k]] if k in wear and t not in nopay else []))
             e=entry(k,t); e[0]=p if one else gc.get(k,e[0])
             q=teams[t]['riders'].setdefault(k,[riders[k]['name'],0,0,0,0]); q[1]+=1
             if ttt: continue

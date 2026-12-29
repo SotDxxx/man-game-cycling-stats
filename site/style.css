@@ -101,7 +101,7 @@ dl{margin:0}.cols dl,aside dl{display:grid;grid-template-columns:auto auto;gap:0
 .chart{position:relative}.chart svg{display:block;overflow:visible;width:100%;height:300px}.chart text{font-size:14px;fill:var(--soft)}.chart text.l{fill:var(--ink);font-weight:600}
 .tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px;box-shadow:0 4px 14px #0003;white-space:nowrap}.tip i{display:inline-block;width:10px;height:3px;margin-right:6px;vertical-align:middle}
 .cls{width:auto;min-width:min(100%,640px)}.cls td,.cls th{white-space:nowrap}.cls td:not(:first-child),.cls th:not(:first-child){text-align:center;min-width:64px}.cls .in,.cls tfoot td{font-weight:700}.cats td:nth-child(1){min-width:150px}.src td{padding-block:8px}
-[data-tip]{position:relative;cursor:help}[data-tip]:hover::after,.ln:focus::after{content:attr(data-tip);position:absolute;z-index:8;bottom:calc(100% + 5px);right:0;width:max-content;max-width:230px;white-space:normal;text-align:left;text-indent:0;font:400 14px/1.35 Archivo,Arial,sans-serif;color:#26343d;background:#fff;border:1px solid #b4c0c6;padding:7px 10px;border-radius:6px;box-shadow:0 4px 14px #0004;pointer-events:none}.key [data-tip]:hover::after{right:auto;left:0}
+[data-tip]{position:relative;cursor:help}[data-tip]:hover::after,.ln:focus::after,.ht:focus::after{content:attr(data-tip);position:absolute;z-index:8;bottom:calc(100% + 5px);right:0;width:max-content;max-width:230px;white-space:normal;text-align:left;text-indent:0;font:400 14px/1.35 Archivo,Arial,sans-serif;color:#26343d;background:#fff;border:1px solid #b4c0c6;padding:7px 10px;border-radius:6px;box-shadow:0 4px 14px #0004;pointer-events:none}.key [data-tip]:hover::after{right:auto;left:0}
 footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px;padding-block:18px}footer .wrap{display:flex;justify-content:space-between;gap:8px 24px;flex-wrap:wrap}
 
 /* avistema: farverne kommer fra listen PAPER i app.js. I mørk visning skifter kun skrift, sten og accent. */
@@ -136,5 +136,6 @@ td small{display:block;color:var(--soft);font-size:14px;line-height:1.25}.p{widt
 
 .ln{font-size:.86em;color:var(--soft)}.ln[data-tip]:hover::after,.ln[data-tip]:focus::after{left:0;right:auto}.hist{margin:0 0 16px;padding:10px 14px;border-left:4px solid #f7cf1d;background:color-mix(in srgb,currentColor 5%,transparent)}.lo{margin-left:46px;display:inline-block}table.cal td.s:first-child{white-space:nowrap}
 .hist a{text-decoration:underline;text-underline-offset:3px}
-td:has(>.ln:hover),td:has(>.ln:focus){overflow:visible!important}
+td:has(>.ar:hover),td:has(>.ln:hover),td:has(>.ln:focus){overflow:visible!important}
 .ln::after{min-width:150px}
+.stt:has(.ar){min-width:820px}@media(max-width:600px){.ht[data-tip]:hover::after,.ht[data-tip]:focus::after{max-width:165px}}.ar{display:inline-block;width:12px;margin-left:3px;font-size:10px;font-style:normal;vertical-align:1px}.ar.up{color:var(--up)}.ar.dn{color:var(--down)}.ht[data-tip]:hover::after,.ht[data-tip]:focus::after{left:0;right:auto}
