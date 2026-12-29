@@ -3,6 +3,7 @@ import glob,collections as C,html,json,os,re,sys
 sys.path.insert(0,os.path.dirname(__file__))
 import fetch; from parse import TABLE,text,unmangle,secs,slug,oneline,known
 TT=re.compile(r'\b(?:individual )?time[ -]?trials?\b|\bI?TTs?\b|chrono|contre',re.I); RR=re.compile(r'\broad ?race|\bRRs?\b|line race',re.I); TTT=re.compile(r'team time|\bTTT\b',re.I)
+WIDE=re.compile(r"<table style='width:75%;'>(.*?)</table>",re.S)      # VM 2021 er skrevet i smallere tabeller
 def first(page):
     if 'forum_breadcrumbs' not in page: return page
     """Kun det første indlæg i tråden."""
@@ -11,7 +12,7 @@ def first(page):
 def tables(page):
     """[(tekst siden forrige tabel, rækker)] med rækker [plads, navn, hold, sekunder efter, vindertid]."""
     b=first(page); out=[]; last=0
-    for m in TABLE.finditer(b):
+    for m in (TABLE if TABLE.search(b) else WIDE).finditer(b):
         pre=text(re.sub(r'<br ?/?>|</div>|</p>',' | ',b[last:m.start()])); last=m.end()
         raw=[[unmangle(text(x)) for x in re.findall(r'<td[^>]*>(.*?)</td>',r,re.S)] for r in re.findall(r'<tr>(.*?)</tr>',m[1],re.S)]
         raw=oneline([r for r in raw if any(r)]); rows=[]; hd=''

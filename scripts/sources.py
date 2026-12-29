@@ -93,6 +93,20 @@ def stats(y,b):
         v=[None if x is None or i<16 and x<=0 else round(x,1) if i==14 else int(x) for i,x in enumerate(v)]; k=slug(nm)
         if k not in out or not(g(f'{y} Team') or g('Team')) in(None,'Free Agent'): out[k]=v
     return out
+def loans(y,b):
+    """{rytter: holdet han er lejet af}. Kolonnen hedder 'Loaned From?' (2012-13 uden 'On Loan?', 2014-15 'Loaned From?2')."""
+    X=sheets(b); R=X.get('DYN_cyclist') or max(X.values(),key=len); i=next(i for i,r in enumerate(R[:6]) if r and 'Last name' in r and 'First name' in r); c={}
+    for j,n in enumerate(R[i]):
+        if n is not None: c.setdefault(str(n).strip(),j)
+    f=next((c[n] for n in c if n.startswith('Loaned From')),None); out={}
+    if f is None: return out
+    for r in R[i+1:]:
+        g=lambda j:str(r[j] or '').strip() if j is not None and j<len(r) else ''
+        v=g(f); on=g(c.get('On Loan?')); team=g(c.get(f'{y} Team',c.get('Team')))
+        if not v or v in('NOT','-','0') or 'On Loan?' in c and on.lower()!='yes': continue
+        nm=f"{g(c['First name'])} {g(c['Last name'])}".strip()
+        if nm: out[slug(nm)]=[v,team]
+    return out
 def managers(x,db=()):
     """Rækken er [evt. billede] manager(e), hold, flag, flag, år. Divisionen står som overskrift før eller inde i tabellen."""
     x=x[x.find('#1'):]; T=[]; div=None; known={slug(r[2]) for r in db if r[2]}
@@ -175,7 +189,7 @@ def season(y):
     p=f'{REF}/{y}.json'; R=load(p,{'riders':[],'teams':[]}); new=dict(R)
     try:
         if b:=fetch_file(y,'db'):
-            new['riders']=riders(y,b); save(f'{REF}/stats-{y}.json',stats(y,b))
+            new['riders']=riders(y,b); save(f'{REF}/stats-{y}.json',stats(y,b)); save(f'{REF}/loans-{y}.json',loans(y,b))
     except Exception as e: log('FEJL',y,'db',repr(e)[:160])
     try:
         for t in sorted(S['threads'].get(str(y),{}).get('mgr',{}),key=int,reverse=True)[:1]:

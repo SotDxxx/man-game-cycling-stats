@@ -101,7 +101,7 @@ dl{margin:0}.cols dl,aside dl{display:grid;grid-template-columns:auto auto;gap:0
 .chart{position:relative}.chart svg{display:block;overflow:visible;width:100%;height:300px}.chart text{font-size:14px;fill:var(--soft)}.chart text.l{fill:var(--ink);font-weight:600}
 .tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px;box-shadow:0 4px 14px #0003;white-space:nowrap}.tip i{display:inline-block;width:10px;height:3px;margin-right:6px;vertical-align:middle}
 .cls{width:auto;min-width:min(100%,640px)}.cls td,.cls th{white-space:nowrap}.cls td:not(:first-child),.cls th:not(:first-child){text-align:center;min-width:64px}.cls .in,.cls tfoot td{font-weight:700}.cats td:nth-child(1){min-width:150px}.src td{padding-block:8px}
-[data-tip]{position:relative;cursor:help}[data-tip]:hover::after{content:attr(data-tip);position:absolute;z-index:8;bottom:calc(100% + 5px);right:0;width:max-content;max-width:230px;white-space:normal;text-align:left;text-indent:0;font:400 14px/1.35 Archivo,Arial,sans-serif;color:#26343d;background:#fff;border:1px solid #b4c0c6;padding:7px 10px;border-radius:6px;box-shadow:0 4px 14px #0004;pointer-events:none}.key [data-tip]:hover::after{right:auto;left:0}
+[data-tip]{position:relative;cursor:help}[data-tip]:hover::after,.ln:focus::after{content:attr(data-tip);position:absolute;z-index:8;bottom:calc(100% + 5px);right:0;width:max-content;max-width:230px;white-space:normal;text-align:left;text-indent:0;font:400 14px/1.35 Archivo,Arial,sans-serif;color:#26343d;background:#fff;border:1px solid #b4c0c6;padding:7px 10px;border-radius:6px;box-shadow:0 4px 14px #0004;pointer-events:none}.key [data-tip]:hover::after{right:auto;left:0}
 footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px;padding-block:18px}footer .wrap{display:flex;justify-content:space-between;gap:8px 24px;flex-wrap:wrap}
 
 /* avistema: farverne kommer fra listen PAPER i app.js. I mørk visning skifter kun skrift, sten og accent. */
@@ -133,3 +133,8 @@ td small{display:block;color:var(--soft);font-size:14px;line-height:1.25}.p{widt
 .mast{grid-template-columns:minmax(0,1fr) auto;gap:10px;min-height:0;padding:14px 0 12px}.mh{grid-column:1/-1;grid-row:1}.mast h1,[data-tf] .mast h1{font-size:38px}[data-tf=Tour] .mast h1{font-size:52px}[data-tf=Worlds] .mast h1,[data-tf=Olym] .mast h1{font-size:30px}.mast h1 .f{zoom:1.2}.nick{font-size:15px;margin-top:4px}.tri,.facts8{grid-template-columns:minmax(0,1fr)}.facts8{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}.lead1{padding:18px 0 14px;margin-bottom:8px}[data-paper] .lead1 h2{font-size:34px!important}[data-tf=Tour] .lead1 h2{font-size:42px!important}.lead1 p{font-size:17px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 [data-tf=Vuelta] .hero .stone i{background:#5c0a10}
+
+.ln{font-size:.86em;color:var(--soft)}.ln[data-tip]:hover::after,.ln[data-tip]:focus::after{left:0;right:auto}.hist{margin:0 0 16px;padding:10px 14px;border-left:4px solid #f7cf1d;background:color-mix(in srgb,currentColor 5%,transparent)}.lo{margin-left:46px;display:inline-block}table.cal td.s:first-child{white-space:nowrap}
+.hist a{text-decoration:underline;text-underline-offset:3px}
+td:has(>.ln:hover),td:has(>.ln:focus){overflow:visible!important}
+.ln::after{min-width:150px}

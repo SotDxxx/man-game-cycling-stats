@@ -11,6 +11,11 @@ REF={}
 for p in glob.glob('data/ref/2*.json'):
     r=json.loads(re.sub(r'\[/?url[^\]]*\]','',re.sub(r' ?– ?',' - ',open(p,encoding='utf-8').read()))); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
 NONE={'r':{},'t':{}}
+TF=json.load(open('data/ref/team-flags.json',encoding='utf-8'))      # hold uden flag i kilderne: sat ud fra navn, forummets holdliste for 2012 eller rytternes lande
+for q in REF.values():
+    for k,t in q['t'].items():
+        if not t.get('nat') and k in TF: t['nat']=[TF[k]]
+        if t.get('managers')==['n','a']: t.update(managers=[],div=None)      # "n/a": pladsholdere for ryttere uden hold, ikke rigtige hold
 ST=alias.get('season_teams',{})            # samme hold skrevet på to måder i en sæson
 for y,q in ST.items():
     r=REF[int(y)]
@@ -493,11 +498,20 @@ for k,r in riders.items():
         r['nat']=iso(k); r['born']=r.get('born') or EXTRA[k].get('born'); r['name']=EXTRA[k].get('name',r['name'])
     r['st']={y:STAT[y][k] for y in sorted(STAT,reverse=True) if k in STAT[y]}
     RB[hsh(k,nb)][k]=r
+LOANS=C.defaultdict(dict)                  # sæson -> rytter -> [udlejer, udlejerens side]. Lånet tæller kun, når rytteren kører for et andet hold end udlejeren
+for p in glob.glob('data/ref/loans-*.json'):
+    y=int(p[-9:-5]); T=REF[y]['t']
+    def lender(n):
+        k=slug(n); k=k if k in T else next((q for q in T if k in q or q in k),None) or next(iter(difflib.get_close_matches(k,T,1,.75)),None); n=T[k]['name'] if k else n; i=f'{slug(n)}-{y}'; return [n,i if i in teams else None]
+    for k,(n,own) in json.load(open(p,encoding='utf-8')).items():
+        k=MERGE.get(k,k); l=lender(n); now=riders[k]['teams'].get(str(y),[own])[0] if k in riders else own
+        if slug(now)!=slug(l[0]): LOANS[y][k]=l
+for k,r in riders.items(): r['ln']={y:LOANS[y][k] for y in LOANS if k in LOANS[y]}
 for b in range(nb): dump(f'riders/{b}.json',RB[b])
 for k,t in teams.items():
     t['races']=[[r,[[k,riders[k]['name'],iso(k),*e] for k,e in sorted(E.items(),key=lambda q:(-sum(q[1][1:]),q[1][0] if isinstance(q[1][0],int) else 999))]] for r,E in sorted(t['races'].items(),key=lambda q:order[q[0]],reverse=True)]
     t['res'].sort(key=lambda x:(x[3],x[2])); t['riders']=sorted([[a,*b,iso(a),riders[a]['pts'][str(t['season'])],riders[a]['wc'][str(t['season'])]] for a,b in t['riders'].items()],key=lambda x:(-x[7],-x[3],-x[4],-x[5],x[1])); y=t['season']; u={x[0] for x in t['riders']}
-    t['sq']=[[q,riders[q]['name'] if q in riders else n,0,0,0,0,iso(q),0,0,*([] if q in riders else [1])] for q,n in sorted(SQ[k].items(),key=lambda z:z[1]) if q not in u]; t['st']={q:STAT[y][q] for q in [*u,*(z[0] for z in t['sq'])] if q in STAT.get(y,{})}; TB[hsh(k,nt)][k]=t
+    t['sq']=[[q,riders[q]['name'] if q in riders else n,0,0,0,0,iso(q),0,0,*([] if q in riders else [1])] for q,n in sorted(SQ[k].items(),key=lambda z:z[1]) if q not in u]; t['ln']={q:LOANS[y][q][0] for q in [*u,*(z[0] for z in t['sq'])] if q in LOANS[y]}; t['st']={q:STAT[y][q] for q in [*u,*(z[0] for z in t['sq'])] if q in STAT.get(y,{})}; TB[hsh(k,nt)][k]=t
 for b in range(nt): dump(f'teams/{b}.json',TB[b])
 def stat(r):
     by=C.defaultdict(lambda:[0,0,0,0])
@@ -527,7 +541,7 @@ def status(k):
     if not x[2] or slug(x[2])=='free-agent':
         b=D.date.fromisoformat(x[4]) if x[4] else today; return ['Retired' if today.year-b.year-((today.month,today.day)<(b.month,b.day))>=37 else 'No Contract',None]
     t=tkey(x[2]); n=REF[NY]['t'][t]['name'] if t else x[2]; i=f'{slug(n)}-{NY}'; return [n,i if i in teams else None]
-RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div')] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),*([1] if all(x[0] in EXID for x in r['res']) and r['res'] else [])] for k,r in riders.items()],key=lambda x:x[1])
+RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div'),*([LOANS[y][k][0]] if k in LOANS[y] else [])] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),1 if all(x[0] in EXID for x in r['res']) and r['res'] else 0,*([int(r['born'][:4])] if r.get('born') else [])] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
 # Ranglister pr. måned og kategori: point (uden wildcard) og sejre, lagt sammen pr. rytter og hold. Måned 0: løbet har ingen dato i kalenderen.
 RI={r['id']:r for r in races}; mon=lambda i,d:int(d[5:7]) if RI[i]['cal'] and d else 0; iswin=lambda q:q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int))
@@ -625,6 +639,23 @@ dump('avenir.json',AV)
 dump('medals.json',{c:sorted(v,key=lambda x:(-x[0],x[1],x[2])) for c,v in MED.items()})
 dump('champs.json',[{k:v for k,v in r.items() if k in('id','key','line','name','season','cat','nat','oneday','done','extra','gc','points','kom','youth','teams','wild','from','to','of','posted','pod') and v is not None} for r in extra])
 dump('notes.json',PUBLIC)
+# Officielle ranglister: links for alle sæsoner, og selve listerne for dem, der ikke kan beregnes
+OF={'src':{k:v for k,v in json.load(open('data/ref/official.json',encoding='utf-8')).items()},'old':{}}; MISS=C.Counter()
+for k,q in json.load(open('data/ref/official-old.json',encoding='utf-8')).items():
+    y=int(k[:4]); TY={i:t for i,t in teams.items() if t['season']==y}; RY={i:r for i,r in riders.items() if str(y) in r['teams']}
+    def ot(n):
+        i=f'{slug(n)}-{y}'
+        if i not in TY: i=next(iter(difflib.get_close_matches(i,TY,1,.88)),None)
+        return i
+    def rd(n):
+        s=slug(n); s=MERGE.get(s,s)
+        if s in RY or s in riders: return s
+        return next((m for m in difflib.get_close_matches(s,RY,1,.9)),None)
+    A=[[p,ot(n),n,(teams[ot(n)].get('nat') if ot(n) else None) or (TF.get(slug(n))),v] for p,n,v in q['t']]; B=[]
+    for p,n,t,v in q['r']:
+        i=rd(n); MISS[k]+=not i; B.append([p,i,riders[i]['name'] if i else n,iso(i) if i else None,ot(t),t,v])
+    OF['old'][k]={'t':A,'r':B,'src':q['src']}; print('officiel',k,len(A),'hold, uden side',[a[2] for a in A if not a[1]],len(B),'ryttere, uden side',MISS[k],[b[2] for b in B if not b[1]][:8])
+dump('official.json',OF)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])
 json.dump([TYPED,ODD],open('/tmp/typed.json','w')) if os.environ.get('MGCS_DEBUG') else None
