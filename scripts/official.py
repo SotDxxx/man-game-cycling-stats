@@ -4,7 +4,8 @@ import re,json,os,html,datetime as D,sys
 import fetch
 from parse import slug
 OLD='data/ref/official-old.json'; OUT='data/ref/official.json'
-HIST=[(2009,'PT',6545,'t'),(2009,'PCT',6549,'rt'),(2010,'PT',11169,'rt'),(2010,'PCT',11159,'rt'),(2011,'PCT',15750,'rt'),(2012,'PT',25425,'t'),(2012,'PT',25447,'r'),(2012,'PCT',25448,'t'),(2012,'PCT',25465,'r')]
+ARCH={67072:('PT',(2007,2008,2009)),67073:('PT',(2011,)),67077:('PCT',(2008,2009)),67078:('PCT',(2011,))}      # 'Rankings Archive': alle sæsoner i én tråd
+HIST=[(2010,'PT',11169,'rt'),(2010,'PCT',11159,'rt'),(2012,'PT',25425,'t'),(2012,'PT',25447,'r'),(2012,'PCT',25448,'t'),(2012,'PCT',25465,'r')]
 def page(t):
     p=f'cache/{t}.html'
     if not os.path.exists(p): os.makedirs('cache',exist_ok=True); open(p,'wb').write(fetch._get(f'https://pcmdaily.com/forum/viewthread.php?thread_id={t}'))
@@ -35,13 +36,34 @@ def read(t,what):
     def rider(r):
         b=r[1:-2]; b=b[:-1] if re.fullmatch('[A-Z]{3}',b[-1]) and len(b)>1 else b; return [int(r[0]),' '.join(b),r[-2],int(r[-1])]
     return ([[int(r[0]),r[1],int(r[2])] for r in pick(tm)] if 't' in what and tm else [],[rider(r) for r in pick(rd)] if 'r' in what and rd else [])
+def archive(t,want):
+    """{år: (hold, ryttere)}: årstal, 'Teams' og 'Individual' står som overskrifter mellem tabellerne."""
+    h=page(t); O={}; y=k=None
+    for m in re.finditer(r"(?s)<table style='width:\d+%;'>(.*?)</table>|>\s*(20\d\d)\s*<|>\s*(Teams?|Individual)\s*<",h):
+        if m[2]: y=int(m[2]); k=None
+        elif m[3]: k='r' if m[3]=='Individual' else 't'
+        elif y in want and k:
+            q=O.setdefault(y,([],[]))
+            for r in re.findall(r'(?s)<tr>(.*?)</tr>',m[1]):
+                r=[x for x in (txt(c) for c in re.findall(r'(?s)<td[^>]*>(.*?)</td>',r)) if x]
+                if len(r)<3 or not r[0].isdigit() or not r[-1].isdigit(): continue
+                if k=='t': q[0].append([int(r[0]),r[1],int(r[-1])])
+                else:
+                    b=r[1:-2]; b=b[:-1] if len(b)>1 and re.fullmatch('[A-Z]{3}',b[-1]) else b; q[1].append([int(r[0]),' '.join(b),re.sub(r'^Wildcard: |\s*\(S\)$','',r[-2]),int(r[-1])])
+    return O
+# forkortede eller fejlskrevne navne i de gamle lister
+FIX={'Jose Rujano Guillen':'Jose Rujano','J-M Mercado':'Juan Miguel Mercado','A Lund':'Anders Lund','Samuel Sanchez G.':'Samuel Sanchez Gonzalez','J. A. G. Marchante':'Jose Angel Gomez Marchante','L. Bak':'Lars Ytting Bak','S. M. M. Paulinho':'Sergio Paulinho','Volodomyr Bileka':'Vladimir Bileka','J. Nazon':'Jean-Patrick Nazon','Francisco Echarri':'Francisco Javier Echarri','Andres Díaz Corrales':'Andres Miguel Diaz Corrales','Martin Mata Cabello':'Martin Mata','Roman Te Brake':'Remco Te Brake'}
+clean=lambda n:(lambda n:FIX.get(n,n))(re.sub(r'^.*(?:/>|\[/flag|#N/A)\s*','',n).strip())
 def old():
     O={}
+    for t,(d,Y) in ARCH.items():
+        for y,(a,b) in archive(t,Y).items(): O[f'{y}-{d}']={'t':a,'r':b,'src':[[t,'Teams and riders']]}
     for y,d,t,what in HIST:
         q=O.setdefault(f'{y}-{d}',{'t':[],'r':[],'src':[]}); a,b=read(t,what)
         for k,v in(('t',a),('r',b)):
             if v: q[k]=v
         q['src'].append([t,{'t':'Teams','r':'Riders'}.get(what,'Teams and riders')])
+    for q in O.values(): q['r']=[[p,clean(html.unescape(n)),t,v] for p,n,t,v in q['r']]
     json.dump(O,open(OLD,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':')); return O
 NAME=re.compile(r'\brank',re.I); NOT=re.compile(r'predict|nation|graph|rider of|region|progress',re.I)
 # de afsluttende ranglister, som titlen ikke giver et årstal til at kende

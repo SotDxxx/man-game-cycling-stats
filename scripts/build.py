@@ -97,6 +97,11 @@ for R in files:                           # stavefejl i opslagene rettes til ryt
             if q[2]=='AGRICOLE': q[2]='Credit Agricole'
         for q in s.get('otl',[]):
             if (k:=slug(q[0])) in MERGE: q[0]=NM[MERGE[k]]
+HIDE=set(alias.get('hidden_riders',[]))   # ikke rigtige ryttere: fjernes fra resultaterne, de øvriges placering står som på forummet
+for R in files:
+    for s in R['stages'].values():
+        for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if not(len(r)==4 and all(slug(n) in HIDE for n in r[1].split(' / ')))]
+        if s.get('otl'): s['otl']=[r for r in s['otl'] if slug(r[0]) not in HIDE]
 LANDS={**{v[1].lower():k for k,v in FLAG['flags'].items()},'usa':'us','great britain':'gb','russia':'ru','czech republic':'cz'}; EXID=set(); SNAP=None
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
 
@@ -506,13 +511,19 @@ for k,q in json.load(open('data/ref/official-old.json',encoding='utf-8')).items(
         i=f'{slug(n)}-{y}'
         if i not in TY: i=next(iter(difflib.get_close_matches(i,TY,1,.88)),None) or next((z for z in TY if z.startswith(slug(n)+'-') and TY[z].get('div')),None)
         return i
-    def rd(n):
+    def rd(n,t=None):
         s=slug(n); s=MERGE.get(s,s)
         if s in RY or s in riders: return s
+        if t:                                  # de ældste lister har kun efternavnet: find rytteren på holdet
+            h=[i for i in RY if f'-{s}-' in f'-{i}-']; g=[i for i in h if slug(RY[i]['teams'][str(y)][0])==slug(t) or RY[i]['teams'][str(y)][1]==ot(t)]
+            if len(g)==1 or len(h)==1: return (g or h)[0]
+            g=[i for i in RY if RY[i]['teams'][str(y)][1]==ot(t)]; m=[i for i in g if any(difflib.SequenceMatcher(None,s,'-'.join(i.split('-')[-c:])).ratio()>.84 for c in(1,2,3))]
+            if len(m)==1: return m[0]
         return next((m for m in difflib.get_close_matches(s,RY,1,.9)),None)
     A=[[p,ot(n),n,(teams[ot(n)].get('nat') if ot(n) else None) or (TF.get(slug(n))),v] for p,n,v in q['t']]; B=[]
     for p,n,t,v in q['r']:
-        i=rd(n); MISS[k]+=not i; B.append([p,i,riders[i]['name'] if i else n,iso(i) if i else None,ot(t),t,v])
+        if slug(n) in HIDE: continue
+        i=rd(n,t); MISS[k]+=not i; B.append([p,i,riders[i]['name'] if i else n,iso(i) if i else None,ot(t),t,v])
     OF['old'][k]={'t':A,'r':B,'src':q['src']}; print('officiel',k,len(A),'hold, uden side',[a[2] for a in A if not a[1]],len(B),'ryttere, uden side',MISS[k],[b[2] for b in B if not b[1]][:8])
 # Pointene regnes med i alle totaler. Kun hold og ryttere i listens egen division: point som wildcard i en anden division tæller ikke
 OFY=C.Counter(); div=lambda t:teams[t].get('div') if t in teams else None

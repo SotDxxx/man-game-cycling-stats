@@ -42,6 +42,7 @@ def nat(n,y):
         for a,b in json.load(open('data/ref/rider-info.json')).items(): ANY.setdefault(a,b['nat'])
     return ANY.get(k) or json.load(open('aliases.json')).get('rider_flags',{}).get(k)
 START=[(0,2008),(4100,2009),(8000,2010),(12000,2011),(17000,2012),(27000,2013),(34000,2014),(39000,2015),(43500,2016),(48000,2017),(51000,2018),(54000,2019),(57000,2020),(59500,2021),(62300,2022),(65000,2023),(67100,2024),(71500,2025),(73516,2026)]      # hvilken sæson hører tråden til? Mesterskaberne køres sidst på sæsonen
+START+=[(a,y) for a,y in json.load(open('config.json',encoding='utf-8')).get('season_starts',[]) if y>START[-1][1]]      # nye sæsoner findes af update.py
 season=lambda t:max(y for a,y in START if t>=a)
 SKIPT=re.compile(r'^\[|discussion|sign up|qualif|track|list of|about|history|crit|sachsen|bay cycl|hill climb|announced|keirin|pursuit|sprint|mtb|heat|preliminary|olympics$|champions$|nordic and baltic|balkan|caribbean|puncheur|vlaanderen|roubaix',re.I)
 CONT=[('Oceanian',r'oceani'),('African',r'afric'),('Asian',r'asia'),('Pan American',r'america|panameri'),('European',r'europ')]
@@ -224,8 +225,8 @@ def avenir(tid,title,page):
     d['stages']=dict(sorted(d['stages'].items(),key=lambda q:int(q[0]))); os.makedirs(os.path.dirname(p),exist_ok=True); json.dump(d,open(p,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 def want(n):
     return bool(re.search(r'avenir.*stage',n,re.I) and not SKIPT.search(n) or group(n,0)!='' and re.search(r'champ|world|olymp|continental|national|\bNC\b|european road',n,re.I))
-def take(t,n):
-    page=fetch.thread(t)
+def take(t,n,force=False):
+    page=fetch.thread(t,force)
     if re.search('avenir',n,re.I): avenir(t,n,page); return 1
     X=read(t,n,page)
     for e in X: d=result(e); save(d,e['line'])
@@ -246,12 +247,17 @@ if __name__=='__main__':
     P='data/champs/threads.json'; K=json.load(open(P,encoding='utf-8')) if os.path.exists(P) else {}; old=set(K); lost=set(K.get('_lost',[])) if 0 else set()
     for row in(0,20,40):
         for t,n in fetch.listing(45,row): K[str(t)]=n
-    todo=sorted((int(t),n) for t,n in K.items() if (a.all or t not in old) and want(n)); ok=0; no=[]
+    # Resultatet kommer tit først senere i tråden: nye tråde læses igen i 14 dage, og i 60 dage, hvis der intet resultat var
+    import datetime as D; Q='data/champs/seen.json'; seen=json.load(open(Q,encoding='utf-8')) if os.path.exists(Q) else {}; now=D.date.today(); M='data/champs/unread.json'; u=json.load(open(M,encoding='utf-8')) if os.path.exists(M) and not a.all else []; bad={str(x[0]) for x in u}
+    for t in K:
+        if t not in old: seen.setdefault(t,str(now))
+    again={t for t,d in seen.items() if (now-D.date.fromisoformat(d)).days<=(60 if t in bad else 14)}; json.dump({t:seen[t] for t in seen if t in again},open(Q,'w',encoding='utf-8'),indent=0)
+    todo=sorted((int(t),n) for t,n in K.items() if (a.all or t not in old or t in again) and want(n)); ok=0; no=[]
     for t,n in todo:
-        try: c=take(t,n)
+        try: c=take(t,n,not a.all and str(t) in old)
         except Exception as x: print('FEJL',t,n,repr(x)[:150]); c=0
         ok+=c; no+=[] if c else [[t,season(t),n]]
     os.makedirs('data/champs',exist_ok=True); json.dump(K,open(P,'w',encoding='utf-8'),ensure_ascii=False,indent=0)
-    M='data/champs/unread.json'; u=json.load(open(M,encoding='utf-8')) if os.path.exists(M) and not a.all else []; json.dump(u+no,open(M,'w',encoding='utf-8'),ensure_ascii=False)
+    done={t for t,_ in todo}; json.dump([x for x in u if x[0] not in done]+no,open(M,'w',encoding='utf-8'),ensure_ascii=False)
     print(len(todo),'tråde,',ok,'resultater, uden resultat:',len(no)); [print('OBS ukendt land',q) for q in UNK]
     print(fill(),'mestre fra winlisten')
