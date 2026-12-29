@@ -221,7 +221,7 @@ def clean(R):
     def known(n):                              # 'SEE Turtels', 'JEWA TIROL' og lignende -> holdets rigtige navn
         if not ref['t'] or slug(n) in ref['t']: return n
         core=lambda k:re.sub(r'^(the-)?team-|-(cycling-)?team$','',k); c=core(slug(n)); K={core(k):k for k in ref['t']}
-        if len(c)<3 or re.search('control|national',c): return n      # 'Team 1', 'Team A' og 'The Control Team' er fyldhold, ikke rigtige hold
+        if len(c)<3 or re.search('control|national',c) or slug(n).replace('-',' ') in LANDS: return n      # 'Team 1', 'Team A' og 'The Control Team' er fyldhold, ikke rigtige hold
         m=difflib.get_close_matches(c,K,1,.86) or [k for k in K if k.startswith(c+'-') or c.startswith(k+'-')][:1] or [k for k in difflib.get_close_matches(c,K,1,.6) if k.split('-')[0]==c.split('-')[0]]
         m=[K[k] for k in m]
         if m and os.environ.get('MGCS_DEBUG') and not {w for w in slug(n).split('-') if len(w)>2 and w not in('team','cycling','pro')}&set(m[0].split('-')): print('NAVN',R['season'],n,'=>',ref['t'][m[0]]['name'])
