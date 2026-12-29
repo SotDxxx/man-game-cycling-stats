@@ -82,12 +82,13 @@ def audit(R):
         for k in('points','youth','teams'):
             if k not in T: public(R,n,'Missing table',f"The final {KN[k]} classification is not in the post, so no MG Points are given for it.")
 races=[]; notes=[]; USED=set(); CALID={}
-files=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/results/*/*.json'))]
+files=[json.loads(open(p,encoding='utf-8').read().replace('&#322;','ł')) for p in sorted(glob.glob('data/results/*/*.json'))]
 for R in files:
     if q:=ST.get(str(R['season'])):
         for s in R['stages'].values():
             for r in [r for t in s['tables'].values() for r in t['rows']]+[r for r in s.get('otl') or [] if len(r)>1]:
                 i=2 if len(r)==4 else 1; r[i]=q.get(slug(str(r[i])),r[i])
+files+=[json.loads(open(p,encoding='utf-8').read().replace('&#322;','ł')) for p in sorted(glob.glob('data/champs/2*/*.json'))]      # mesterskaber og Tour de l'Avenir: vises, men tæller ikke med
 for R in files:                           # stavefejl i opslagene rettes til rytterens rigtige navn
     for s in R['stages'].values():
         for q in [r for t in s['tables'].values() for r in t['rows'] if len(r)==4]:
@@ -96,7 +97,6 @@ for R in files:                           # stavefejl i opslagene rettes til ryt
             if q[2]=='AGRICOLE': q[2]='Credit Agricole'
         for q in s.get('otl',[]):
             if (k:=slug(q[0])) in MERGE: q[0]=NM[MERGE[k]]
-files+=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/champs/2*/*.json'))]      # mesterskaber og Tour de l'Avenir: vises, men tæller ikke med
 LANDS={**{v[1].lower():k for k,v in FLAG['flags'].items()},'usa':'us','great britain':'gb','russia':'ru','czech republic':'cz'}; EXID=set(); SNAP=None
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
 
@@ -498,6 +498,34 @@ for k,r in riders.items():
         r['nat']=iso(k); r['born']=r.get('born') or EXTRA[k].get('born'); r['name']=EXTRA[k].get('name',r['name'])
     r['st']={y:STAT[y][k] for y in sorted(STAT,reverse=True) if k in STAT[y]}
     RB[hsh(k,nb)][k]=r
+# Officielle ranglister: links for alle sæsoner, og selve listerne for dem, der ikke kan beregnes
+OF={'src':{k:v for k,v in json.load(open('data/ref/official.json',encoding='utf-8')).items()},'old':{}}; MISS=C.Counter()
+for k,q in json.load(open('data/ref/official-old.json',encoding='utf-8')).items():
+    y=int(k[:4]); TY={i:t for i,t in teams.items() if t['season']==y}; RY={i:r for i,r in riders.items() if str(y) in r['teams']}
+    def ot(n):
+        i=f'{slug(n)}-{y}'
+        if i not in TY: i=next(iter(difflib.get_close_matches(i,TY,1,.88)),None) or next((z for z in TY if z.startswith(slug(n)+'-') and TY[z].get('div')),None)
+        return i
+    def rd(n):
+        s=slug(n); s=MERGE.get(s,s)
+        if s in RY or s in riders: return s
+        return next((m for m in difflib.get_close_matches(s,RY,1,.9)),None)
+    A=[[p,ot(n),n,(teams[ot(n)].get('nat') if ot(n) else None) or (TF.get(slug(n))),v] for p,n,v in q['t']]; B=[]
+    for p,n,t,v in q['r']:
+        i=rd(n); MISS[k]+=not i; B.append([p,i,riders[i]['name'] if i else n,iso(i) if i else None,ot(t),t,v])
+    OF['old'][k]={'t':A,'r':B,'src':q['src']}; print('officiel',k,len(A),'hold, uden side',[a[2] for a in A if not a[1]],len(B),'ryttere, uden side',MISS[k],[b[2] for b in B if not b[1]][:8])
+# Pointene regnes med i alle totaler. Kun hold og ryttere i listens egen division: point som wildcard i en anden division tæller ikke
+OFY=C.Counter(); div=lambda t:teams[t].get('div') if t in teams else None
+for k,q in OF['old'].items():
+    y,dv=int(k[:4]),k[5:]
+    for p,t,n,c,v in q['t']:
+        if t: teams[t]['pts' if div(t)==dv else 'wc']+=v
+    for p,i,n,c,t,tn,v in q['r']:
+        if not i: continue
+        if str(y) not in riders[i]['teams']: OFY['uden løbsdage']+=1; continue
+        own=(div(t) or div(riders[i]['teams'][str(y)][1]) or dv)==dv
+        riders[i]['pts' if own else 'wc'][str(y)]+=v; OFY[k if own else k+' wildcard']+=1
+print('officielle point',dict(OFY))
 OUTL=C.defaultdict(list); LOANS=C.defaultdict(dict)                  # sæson -> rytter -> [udlejer, udlejerens side]. Lånet tæller kun, når rytteren kører for et andet hold end udlejeren
 for p in glob.glob('data/ref/loans-*.json'):
     y=int(p[-9:-5]); T=REF[y]['t']
@@ -567,6 +595,7 @@ dump('pts/all.json',{'r':[[*a,*b] for a,b in AR.items()],'t':[[*a,*b] for a,b in
 for y in PR:                                  # kontrol: summerne skal give de samme totaler som ranglisterne
     S=C.Counter(); W=C.Counter()
     for (t,_,_),v in PT[y].items(): S[t]+=v[0]; W[t]+=v[1]
+    if y in {int(k[:4]) for k in OF['old']}: continue
     if bad:=[t for t,q in teams.items() if q['season']==y and (S[t]!=q['pts'] or W[t]!=q['tot'][0])]: print('OBS pts: hold',y,len(bad),bad[:3])
     S=C.Counter(); W=C.Counter()
     for (k,_,_),v in PR[y].items(): S[k]+=v[0]; W[k]+=v[1]
@@ -641,22 +670,6 @@ dump('avenir.json',AV)
 dump('medals.json',{c:sorted(v,key=lambda x:(-x[0],x[1],x[2])) for c,v in MED.items()})
 dump('champs.json',[{k:v for k,v in r.items() if k in('id','key','line','name','season','cat','nat','oneday','done','extra','gc','points','kom','youth','teams','wild','from','to','of','posted','pod') and v is not None} for r in extra])
 dump('notes.json',PUBLIC)
-# Officielle ranglister: links for alle sæsoner, og selve listerne for dem, der ikke kan beregnes
-OF={'src':{k:v for k,v in json.load(open('data/ref/official.json',encoding='utf-8')).items()},'old':{}}; MISS=C.Counter()
-for k,q in json.load(open('data/ref/official-old.json',encoding='utf-8')).items():
-    y=int(k[:4]); TY={i:t for i,t in teams.items() if t['season']==y}; RY={i:r for i,r in riders.items() if str(y) in r['teams']}
-    def ot(n):
-        i=f'{slug(n)}-{y}'
-        if i not in TY: i=next(iter(difflib.get_close_matches(i,TY,1,.88)),None)
-        return i
-    def rd(n):
-        s=slug(n); s=MERGE.get(s,s)
-        if s in RY or s in riders: return s
-        return next((m for m in difflib.get_close_matches(s,RY,1,.9)),None)
-    A=[[p,ot(n),n,(teams[ot(n)].get('nat') if ot(n) else None) or (TF.get(slug(n))),v] for p,n,v in q['t']]; B=[]
-    for p,n,t,v in q['r']:
-        i=rd(n); MISS[k]+=not i; B.append([p,i,riders[i]['name'] if i else n,iso(i) if i else None,ot(t),t,v])
-    OF['old'][k]={'t':A,'r':B,'src':q['src']}; print('officiel',k,len(A),'hold, uden side',[a[2] for a in A if not a[1]],len(B),'ryttere, uden side',MISS[k],[b[2] for b in B if not b[1]][:8])
 dump('official.json',OF)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])

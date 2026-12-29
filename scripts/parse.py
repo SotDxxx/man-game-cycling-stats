@@ -21,7 +21,7 @@ def title(t):
     return t,None
 def secs(s):
     """'6h16'34' / '17'52' / '+ 1h06'39' / '+ 35' -> sekunder. None hvis det ikke er en tid."""
-    s=re.sub(r'^\D*?(\d\d?):(\d\d):(\d\d)$',r"\1h\2'\3",s.strip()); s=re.sub(r'[/d,.;]+$','',s)
+    s=re.sub(r'^\D*?(\d\d?):(\d\d?):(\d\d?)$',r"\1h\2'\3",s.strip()); s=re.sub(r'[/d,.;]+$','',s)
     s=re.sub(r'^(\d\d?)\.(\d\d)\.(\d\d)$',r"\1h\2'\3",s)
     s=re.sub(r"^(\d)'(\d\d)'(\d\d)$",r"\1h\2'\3",s); s=re.sub(r'^(\+?\s*)(\d\d?):(\d\d)$',r"\1\2'\3",s)
     m=re.fullmatch(r"\+?\s*(-)?\s*(?:(\d+)h)?(?:(\d+)')?(\d+)(?:''|\")?",s.replace('’',"'").strip())

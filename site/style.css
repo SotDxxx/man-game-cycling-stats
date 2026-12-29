@@ -140,3 +140,5 @@ td:has(>.ar:hover),td:has(>.ln:hover),td:has(>.ln:focus){overflow:visible!import
 .ln::after{min-width:150px}
 .stt:has(.ar){min-width:820px}@media(max-width:600px){.ht[data-tip]:hover::after,.ht[data-tip]:focus::after{max-width:165px}}.ar{display:inline-block;width:12px;margin-left:3px;font-size:10px;font-style:normal;vertical-align:1px}.ar.up{color:var(--up)}.ar.dn{color:var(--down)}.ht[data-tip]:hover::after,.ht[data-tip]:focus::after{left:0;right:auto}
 .lout{margin-top:26px;padding-top:14px;border-top:2px dashed var(--line)}.lout h3{margin:0 0 2px;font-size:17px;color:var(--soft)}.lout .note{margin:0 0 6px}.lout tbody{opacity:.8}
+.hs{display:inline-block;width:0;overflow:visible;font-style:normal;font-weight:700;color:var(--down);white-space:nowrap}.key .hs{font-size:.6em;vertical-align:.5em}.hs[data-tip]:hover::after{right:-8px;bottom:100%}.hsn b{color:var(--down)}td:has(.hs:hover){overflow:visible!important}
+.rk td.hide{white-space:nowrap;overflow-wrap:normal}

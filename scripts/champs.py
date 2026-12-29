@@ -63,7 +63,7 @@ GAPS=re.compile(r'^(s\.?\s?t\.?|-|"|,,|same)$',re.I)
 def norm(rows):
     """-> ([[plads, navn, hold, sekunder efter]], vindertid)"""
     out=[]; lead=None; g=0
-    for i,r in enumerate(rows):
+    for i,r in enumerate([r for r in rows if r[-1].strip().upper() not in('DNF','DNS','OTL','DSQ')]):      # udgåede står med plads og DNF i én tråd
         p=int(r[0].rstrip('.')); t=r[-1] if len(r)>2 and (secs(r[-1]) is not None or GAPS.match(r[-1])) else None
         body=r[1:-1] if t is not None else r[1:]
         if len(body)>2 and re.fullmatch(r'[A-Z]{3}',body[0]): body=body[1:]
@@ -71,7 +71,9 @@ def norm(rows):
         body[0]=re.sub(r'\s*\([A-Z]{3}\)$|\*+$','',body[0])
         v=secs(t.replace('’',"'")) if t is not None else None
         if i==0 and v is not None: lead=v; g=0
-        elif t is not None: g=v if v is not None else g
+        elif t is not None:
+            if v is not None and lead and v>=lead: v-=lead      # samlet tid i stedet for tidsforskel
+            g=v if v is not None else g
         out.append([p,body[0],body[1] if len(body)>1 else '',g if t is not None or i==0 and lead is not None else None])
     return out,lead
 def kind(title,pre,rows,lead):
@@ -178,6 +180,7 @@ def result(e):
     if e['kind']=='TTT':
         for q in e.get('nations',[]): nr[slug(q[1])]=q[0]
     for p,n,t,gap in e['rows']:
+        if slug(n)=='fake-rider': continue
         x=R.get(slug(n)); land=t
         if g!='nc' or not t: t=(x[2] if x and x[2] and slug(x[2])!='free-agent' else '') or 'No Contract'
         if e['kind']=='TTT': p=nr.setdefault(slug(land),len(nr)+1)
