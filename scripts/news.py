@@ -21,7 +21,7 @@ def make(items,races,riders,ex,FL,load,nat):
         else: top=[[a[0],*D['riders'][a[1]],*D['teamlist'][a[2]][:3],a[3]] for a in t['rows'][:3]]
         last=m['done'] and not m['oneday'] and not any(q['n']!='final' for q in S[i+1:]); G=next((q['t']['gc']['rows'] for q in (reversed(S) if last else [s]) if q['t'].get('gc',{}).get('rows')),[]) if not m['oneday'] else []
         gc=[[a[0],*D['riders'][a[1]],a[3]] for a in G[:3]]
-        out={'id':rid,'name':m['name'],'nat':m['nat'],'cat':m['cat'],'season':m['season'],'n':None if m['oneday'] else n,'date':s['date'],'type':s['type'],'lead':t.get('lead'),'top':top,'gc':gc,'last':last}
+        out={'id':rid,'name':m['name'],'nat':m['nat'],'cat':m['cat'],'season':m['season'],'n':None if m['oneday'] else n,'date':s['date'],'i':i+1,'type':s['type'],'lead':t.get('lead'),'top':top,'gc':gc,'last':last}
         F=[]; add=lambda sc,kind,h,b='':F.append((sc-(35 if kind in used else 0),kind,h,b)); race=f"[[l|race--{rid}|{m['name']}]]"
         if not top or top[0][0]!=1: return {**out,'news':None}
         if ttt: return {**out,'news':[f"{top[0][5]} wins {'the team time trial in ' if not m['oneday'] else ''}{race}",f"The gap to {top[1][5]} in second place is {gap(top[1][7])}." if len(top)>1 and top[1][7] else '']}

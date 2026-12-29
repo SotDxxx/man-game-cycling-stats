@@ -730,9 +730,9 @@ json.dump([TYPED,ODD],open('/tmp/typed.json','w')) if os.environ.get('MGCS_DEBUG
 import news
 FEED=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])
 NEWS=lambda L:news.make(L,races,riders,EXID,FLAG['flags'],lambda i:json.load(open(f'site/data/races/{i}.json',encoding='utf-8')),iso)
-hot=NEWS(FEED[:3])
+hot=NEWS(FEED[:6]); topr=sorted([[r[0],r[1],r[3],q[5],q[7]] for r in RL for q in r[2] if q[0]==now and q[9]=='PT' and q[7]],key=lambda x:(-x[4],x[1]))[:10]
 if os.environ.get('MGCS_DEBUG'): [print('NYHED',h['why'] if h.get('why') else '-',h['news']) for i in range(0,150,3) for h in NEWS(FEED[i:i+3])]
-dump('index.json',{'nopts':sorted({r['season'] for r in races if not P.scale(r['season'])}|{int(k[:4]) for k in OF['old']}),'nz':sorted({r['season'] for r in races if not P.scale(r['season'])}),'hot':hot,'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'cal':cal,'feed':feed,'top':top,'races':[{k:v for k,v in r.items() if k!='log'} for r in races],
+dump('index.json',{'nopts':sorted({r['season'] for r in races if not P.scale(r['season'])}|{int(k[:4]) for k in OF['old']}),'nz':sorted({r['season'] for r in races if not P.scale(r['season'])}),'hot':hot,'topr':topr,'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'cal':cal,'feed':feed,'top':top,'races':[{k:v for k,v in r.items() if k!='log'} for r in races],
  'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc'],LINE[k]] for k,t in teams.items()],key=lambda x:x[1].lower())})
 h=open('site/index.html',encoding='utf-8').read()
 for f in('app.js','style.css'): h=re.sub(re.escape(f)+r'(\?v=\w+)?"',f'{f}?v={zlib.crc32(open("site/"+f,"rb").read()):08x}"',h)
