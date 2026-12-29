@@ -97,6 +97,13 @@ def halves(L):
         if len(cut)==2 and cut[1]-cut[0]>=60 and len(raw)-cut[1]>=60: yield 'stage',raw[:cut[1]]; yield 'gc',raw[cut[1]:]
         else: yield label,raw
 def parse(page,final=False):
+    """Som read(). Står resultatet i en smal tabel lige under 'Stage Result', og er der ellers intet resultat, læses den også."""
+    r=read(page,final)
+    if not {'stage','ttt'}&set(r[1]):
+        wide=re.sub(r"(Results?[^<]{0,20}(?:<[^>]*>|\s){1,6})<table style='width:[1-9]\d%;'>",r"\1<table style='width:100%;'>",page)
+        if wide!=page and {'stage','ttt'}&set((q:=read(wide,final))[1]): return q
+    return r
+def read(page,final=False):
     """-> (posted, tables, warnings). Tid: rækker er [pos, rytter, hold, sekunder efter]; point: [pos, rytter, hold, point].
     Holdlister ('teams' og holdtidskørsel 'ttt') er [pos, hold, sekunder efter]."""
     warn=[]; tables={}; cand=[]; rest=[]; late=[]
@@ -124,6 +131,7 @@ def parse(page,final=False):
         if (len(raw)>=40 or len(raw)>=10 and len(raw[1])==4 and re.search(r"[:'hs]",raw[1][3])) and len(raw[0])==4 and raw[0][0]=='1' and re.fullmatch(r'-?|winner|00:00',raw[0][3],re.I): raw=[[*raw[0][:3],"0'00"],*raw[1:]]      # vindertiden mangler: 0 betyder ukendt
         if len(raw)>1 and re.fullmatch('[a-z]',raw[0][0]) and raw[1][0]=='2': raw[0]=['1',*raw[0][1:]]                      # tastefejl i vinderens placering
         if len(raw)>4 and hdr and hdr[0] in('Name','Team') and all(len(x)==len(hdr) and x[0] and not x[0][0].isdigit() for x in raw) and "'" in raw[0][-1] and secs(raw[0][-1]) and all(re.match(r"\+|s.?t|\d",x[-1]) for x in raw): raw=[[str(i),*x] for i,x in enumerate(raw,1)]
+        if len(raw)>=8 and all(len(x)==3 and not x[0] and re.search('[^\\W\\d]{2}',x[1]) for x in raw) and "'" in raw[0][2] and secs(raw[0][2]) and all(re.match(r"\+|s.?t",x[2]) for x in raw[1:]): raw=[[str(i),*x[1:]] for i,x in enumerate(raw,1)]; label='TTT'      # holdliste med trøjebillede i stedet for placering
         if len(raw)>10 and sum(not x[0] for x in raw)>=.4*len(raw) and all(len(x)==3 and (not x[0] and not x[2] or x[0].isdigit() and (secs(x[2]) is not None or re.match('s.?t',x[2]))) for x in raw): raw=[x for x in raw if x[0]]; label='TTT'      # holdets ryttere på linjen under
         if len(raw)>4 and all(len(x)==4 and x[0].isdigit() and not x[1] and x[2] for x in raw): raw=[[x[0],*x[2:]] for x in raw]; label='Teams' if re.search('team',label,re.I) and B else 'TTT'
         if len(raw)>3 and len(raw[0])+1==len(raw[1]) and raw[0][0]=='1' and all(x[-1][:1]=='+' or re.match('s.?t',x[-1]) for x in raw[1:4]): raw[0]=[*raw[0],"0'00"]
