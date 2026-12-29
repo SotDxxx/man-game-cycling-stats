@@ -69,3 +69,90 @@ def make(items,races,riders,ex,FL,load,nat):
         add(20,'plain',f"{W} wins {ev}{race}",(f"It is victory number {len(wins)} of his career. " if len(wins)>1 else '')+how+'.')
         x=max(F,key=lambda x:x[0]); used.add(x[1]); return {**out,'news':[x[2],x[3].replace('. .','.').replace('..','.').strip(' .')+'.' if x[3].strip(' .') else ''],'why':x[1]}
     used=set(); return [one(f,used) for f in items]
+
+def marks(season,races,riders,teams,line,ex,FL,nat):
+    """Rekorder og milepæle: højst ca. én om ugen, altid knyttet til det løb eller den etape, der udløser dem.
+    Resultaterne gennemgås i den rækkefølge, de er lagt op, så en nyhed bliver stående, når den først er kommet."""
+    import collections as C,datetime as DT
+    RI={r['id']:r for r in races}; L=C.defaultdict(C.Counter); NAME={}; seen=set(); slug=lambda s:__import__('parse').slug(s)
+    iswin=lambda q:q[3]==1 and q[7]!='TTT' and (q[1] in('day','gc') or isinstance(q[1],int))
+    the=lambda c:('the ' if c.startswith(('Netherlands','Philippines','United','Czech','Dominican','Bahamas','Maldives')) else '')+c
+    item=C.defaultdict(list)
+    def lists(k,q):
+        """de lister, ét resultat tæller i: (liste, nøgle, antal)"""
+        m=RI[q[0]]; t=teams.get(q[6]); mg=' & '.join(t.get('managers',[])) if t else ''; c=nat(k); NAME['r',k]=f"[[r|{k}|{riders[k]['name']}]]"; out=[]
+        if t: NAME['t',line[q[6]]]=f"[[l|team--{q[6]}|{t['name']}]]"
+        if mg: NAME['m',mg]=f"[[l|manager--{slug(mg)}|{mg}]]"
+        if c: NAME['c',c]=f"[[l|nation--{c}|{FL[c][1]}]]"
+        if iswin(q):
+            out+=[('win',('r',k),1),('year',('r',(k,m['season'])),1)]; NAME['r',(k,m['season'])]=NAME['r',k]
+            if c: out+=[('cwin',('c',c),1),(('nat',c),('r',k),1)]
+            if mg: out.append(('mwin',('m',mg),1))
+            if t and (mg or t.get('div')): out.append(('twin',('t',line[q[6]]),1))
+            if q[1]=='gc': out.append(('tour',('r',k),1))
+            if m['cat']=='GT': out.append(('gt' if q[1]=='gc' else 'gts',('r',k),1))
+            if m['cat']=='MON': out.append(('mon',('r',k),1))
+        return out
+    for k,r in riders.items():
+        for q in r['res']:
+            if q[0] in ex or q[0] not in RI or q[3]=='DNF': continue
+            m=RI[q[0]]
+            if m['season']<season:
+                for a,b,n in lists(k,q): L[a][b]+=n
+            elif m['season']==season and m['log']:
+                n=q[1] if isinstance(q[1],int) else m['log'][-1][0]; item[q[0],n].append((k,q))
+        for y,v in r['pts'].items():
+            if int(y)<season: L['pts']['r',k]+=v
+    for i,t in teams.items():
+        if t['season']<season and t.get('managers'): L['mpts']['m',' & '.join(t['managers'])]+=t['pts']
+    # liste: [betegnelse, hvem, point for: ny nr. 1, op i top 3, op i top 5, ind i top 10, runde tal, vægt af runde tal, mindste antal]
+    DEF={'win':('victories','rider',100,88,78,80,(25,50,75,100,125,150),82,0),'gt':('Grand Tour victories','rider',100,92,86,84,(),0,2),'gts':('Grand Tour stage wins','rider',98,86,76,76,(10,20,25,30,40),66,8),'mon':('Monument victories','rider',98,88,84,82,(),0,3),'tour':('overall victories in stage races','rider',96,84,74,76,(10,20,25,30),64,8),
+     'mwin':('victories','manager',98,82,72,74,(25,50,100,150,200,250,300,400,500),78,0),'twin':('victories','team',98,80,70,72,(25,50,100,150,200,250,300),74,0),'cwin':('victories','nation',98,80,66,68,tuple(range(100,5000,100)),68,0),'pts':('MG Points','rider',98,82,72,70,(10000,15000,20000,25000),63,0),'mpts':('MG Points','manager',98,82,70,70,(),0,0)}
+    def ser2(x): return ser(x) if len(x)<3 else f'{num(len(x))} others'
+    def judge(a,b,old,new):
+        R=[]; c=L[a]; N=NAME[b]; more=sum(v>new for v in c.values()); r1=1+more; r0=1+sum(v>old for q,v in c.items() if q!=b); tie=[NAME[q] for q,v in c.items() if v==new and q!=b]; top=r1+len(tie)<=10
+        def once(key,*x):
+            if key not in seen: R.append((key,*x))
+        if a in DEF:
+            lab,who,s1,s3,s5,s10,rnd,sr,lo=DEF[a]; f=f'{new:,}'; pts=lab=='MG Points'; al=f'most {lab}'
+            if new>=lo and r1<r0:
+                if r1==1 and not tie: once((a,b,1),s1,'Record',f"{N} now has {f} {lab}, more than any other {who} since 2007")
+                elif r1==1: once((a,b,'1t'),s1-4,'Record',f"With {f} {lab}, {N} now shares the record since 2007 with {ser2(tie)}")
+                elif r1<=3: once((a,b,r1),s3-4*bool(tie),'All-time list',f"{N} moves up to {'a share of ' if tie else ''}{o(r1)} place on the all-time list of {who}s with {al}, with {f}")
+                elif r0>10 and top: once((a,b,10),s10,'All-time list',f"{N} enters the all-time top 10 of {who}s with {al}, with {f}")
+                elif r1<=5: once((a,b,r1),s5-6*bool(tie),'All-time list',f"{N} moves up to {'a share of ' if tie else ''}{o(r1)} place on the all-time list of {who}s with {al}, with {f}")
+            if a=='gt' and new>=3 and 1<r1<=10 and not R: once((a,b,'gt',new),89,'All-time list',f"{N} has now won {num(new)} Grand Tours. Only {num(more)} rider{'s have' if more>1 else ' has'} won more since 2007")
+            for z in rnd:
+                if old<z<=new:
+                    x=f'passes {z:,} MG Points' if pts else f"{'reach' if who=='nation' else 'reaches'} {z:,} {lab}"
+                    once((a,b,'n',z),sr+(18 if z in(100,1000,200) else 0)*(a!='cwin' or z==1000)-(18 if z==25 else 0),'Milestone',f"{'Manager ' if who=='manager' else 'Riders from ' if who=='nation' else ''}{N} {x} since 2007")
+        elif a=='year':
+            y=b[1][1]
+            if y==season and new>=10 and r1==1: once((a,b,1),97,'Record',f"{N} now has {new} victories this season"+(', the most ever in one season' if not tie else ', level with the record for one season'))
+            elif y==season and r1+len(tie)<=10 and r0>10: once((a,b,10),76,'All-time list',f"{N} has now won {new} times this season. Only {num(more)} riders have won more in one season since 2007")
+            S=[v for q,v in c.items() if q[1][1]==season and q!=b]
+            if y==season and new>=4 and all(v<new for v in S) and any(v>=old for v in S): once((a,b,'lead'),62,'This season',f"{N} now has the most victories of the season, with {new}")
+        elif a[0]=='nat':
+            z=the(FL[a[1]][1]); C2=f'[[l|nation--{a[1]}|{z}]]'; tenth=sorted(c.values(),reverse=True)[9] if len(c)>9 else 0
+            if r1<r0 and r1==1 and not tie and new>=5: once((a,b,1),83,'National record',f"{N} is now the most winning rider from {C2} since 2007, with {new} victories")
+            elif r1<r0 and r1<=3 and not tie and new>=8 and len(c)>5: once((a,b,r1),71-3*bool(tie),'National list',f"{N} moves up to {o(r1)} place among the most winning riders from {C2} since 2007, with {new} victories")
+            elif r1<r0 and r1<=3 and tie and new>=5 and len(c)>5: once((a,b,'s',r1),64,'National list',f"{N} now shares {o(r1)} place with {ser2(tie)} among the most winning riders from {C2} since 2007, with {new} victories")
+            elif r1<r0 and r1<=9 and not tie and new>=8 and tenth>=5: once((a,b,'u',r1),61,'National list',f"{N} is now number {r1} among the most winning riders from {C2} since 2007, with {new} victories")
+            elif r0>10 and top and tenth>=5: once((a,b,10),69,'National list',f"{N} is now among the ten most winning riders from {C2} since 2007, with {new} victories")
+        return R
+    out={}; last=None; IT=sorted(((l[-1] or 0,l[0],l[-2],r['id']) for r in races if r['season']==season for l in r['log']),key=lambda x:x[0])
+    for tid,n,posted,rid in IT:
+        bef={}; add=C.Counter()
+        for k,q in item.get((rid,n),[]):
+            for a,b,v in lists(k,q): add[a,b]+=v
+            v=q[8] or 0
+            if v and q[6] not in RI[rid]['wild']:
+                add['pts',('r',k)]+=v; t=teams.get(q[6])
+                if t and t.get('managers'): add['mpts',('m',' & '.join(t['managers']))]+=v
+        for (a,b),v in add.items(): bef[a,b]=L[a][b]; L[a][b]+=v
+        for x in [('r',k) for k,_ in item.get((rid,n),[])]: NAME.setdefault(x,f"[[r|{x[1]}|{riders[x[1]]['name']}]]")
+        E=[e for (a,b),old in bef.items() for e in judge(a,b,old,L[a][b])]
+        if not E or not posted: continue
+        seen|={e[0] for e in E if e[1]<98}; e=max(E,key=lambda e:(e[1],str(e[0]))); d=DT.date.fromisoformat(posted); w=(d-last).days if last else 99
+        if e[1]>=(98 if w<2 else 85 if w<6 else 62 if w<8 else 58): out[f'{rid}|{n}']=[e[2],e[3]+'.',posted]; last=d; seen.add(e[0])
+    return out
