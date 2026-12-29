@@ -97,7 +97,7 @@ for R in files:                           # stavefejl i opslagene rettes til ryt
         for q in s.get('otl',[]):
             if (k:=slug(q[0])) in MERGE: q[0]=NM[MERGE[k]]
 files+=[json.load(open(p,encoding='utf-8')) for p in sorted(glob.glob('data/champs/2*/*.json'))]      # mesterskaber og Tour de l'Avenir: vises, men tæller ikke med
-LANDS={**{v[1].lower():k for k,v in FLAG['flags'].items()},'usa':'us','great britain':'gb','russia':'ru'}; EXID=set(); SNAP=None
+LANDS={**{v[1].lower():k for k,v in FLAG['flags'].items()},'usa':'us','great britain':'gb','russia':'ru','czech republic':'cz'}; EXID=set(); SNAP=None
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
 
 def repair(R,ref):
@@ -359,7 +359,7 @@ for R in map(clean,files):
         if s.get('wl'): st['note']='Only the winner is known. The name is from a season win list, as the result has not been found on the forum.'
         if nt:=PATCH.get(str(s['tid']),{}).get('note'): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Wrong table',nt])
         for z in('nations','shared'):
-            if z in s: st[z]=s[z]
+            if z in s: st[z]=[[*r[:3],FLAG['ioc'].get(r[1]) or LANDS.get(r[1].lower())] for r in s[z]] if z=='nations' else s[z]
         if out: st['dnf']=[list(rx(*here[i-1][k])) for k in out]
         if one:                             # endagsløb: uden for tidsgrænsen
             for nm,tn in s.get('otl',[]):
@@ -498,20 +498,22 @@ for k,r in riders.items():
         r['nat']=iso(k); r['born']=r.get('born') or EXTRA[k].get('born'); r['name']=EXTRA[k].get('name',r['name'])
     r['st']={y:STAT[y][k] for y in sorted(STAT,reverse=True) if k in STAT[y]}
     RB[hsh(k,nb)][k]=r
-LOANS=C.defaultdict(dict)                  # sæson -> rytter -> [udlejer, udlejerens side]. Lånet tæller kun, når rytteren kører for et andet hold end udlejeren
+OUTL=C.defaultdict(list); LOANS=C.defaultdict(dict)                  # sæson -> rytter -> [udlejer, udlejerens side]. Lånet tæller kun, når rytteren kører for et andet hold end udlejeren
 for p in glob.glob('data/ref/loans-*.json'):
     y=int(p[-9:-5]); T=REF[y]['t']
     def lender(n):
         k=slug(n); k=k if k in T else next((q for q in T if k in q or q in k),None) or next(iter(difflib.get_close_matches(k,T,1,.75)),None); n=T[k]['name'] if k else n; i=f'{slug(n)}-{y}'; return [n,i if i in teams else None]
     for k,(n,own) in json.load(open(p,encoding='utf-8')).items():
         k=MERGE.get(k,k); l=lender(n); now=riders[k]['teams'].get(str(y),[own])[0] if k in riders else own
-        if slug(now)!=slug(l[0]): LOANS[y][k]=l
+        if slug(now)!=slug(l[0]):
+            LOANS[y][k]=l; i=f'{slug(now)}-{y}'
+            if l[1]: OUTL[l[1]].append([k,riders[k]['name'] if k in riders else INFO[k][1] if k in INFO else k,iso(k),k in riders,now,i if i in teams else None])      # udlejet: står hos ejeren, men kører for et andet hold
 for k,r in riders.items(): r['ln']={y:LOANS[y][k] for y in LOANS if k in LOANS[y]}
 for b in range(nb): dump(f'riders/{b}.json',RB[b])
 for k,t in teams.items():
     t['races']=[[r,[[k,riders[k]['name'],iso(k),*e] for k,e in sorted(E.items(),key=lambda q:(-sum(q[1][1:]),q[1][0] if isinstance(q[1][0],int) else 999))]] for r,E in sorted(t['races'].items(),key=lambda q:order[q[0]],reverse=True)]
     t['res'].sort(key=lambda x:(x[3],x[2])); t['riders']=sorted([[a,*b,iso(a),riders[a]['pts'][str(t['season'])],riders[a]['wc'][str(t['season'])]] for a,b in t['riders'].items()],key=lambda x:(-x[7],-x[3],-x[4],-x[5],x[1])); y=t['season']; u={x[0] for x in t['riders']}
-    t['sq']=[[q,riders[q]['name'] if q in riders else n,0,0,0,0,iso(q),0,0,*([] if q in riders else [1])] for q,n in sorted(SQ[k].items(),key=lambda z:z[1]) if q not in u]; t['ln']={q:LOANS[y][q][0] for q in [*u,*(z[0] for z in t['sq'])] if q in LOANS[y]}; t['st']={q:STAT[y][q] for q in [*u,*(z[0] for z in t['sq'])] if q in STAT.get(y,{})}; TB[hsh(k,nt)][k]=t
+    t['sq']=[[q,riders[q]['name'] if q in riders else n,0,0,0,0,iso(q),0,0,*([] if q in riders else [1])] for q,n in sorted(SQ[k].items(),key=lambda z:z[1]) if q not in u]; t['lo']=sorted(OUTL.get(k,[]),key=lambda z:(-(STAT.get(y,{}).get(z[0],[0]*15)[14] or 0),z[1])); t['ln']={q:LOANS[y][q][0] for q in [*u,*(z[0] for z in t['sq'])] if q in LOANS[y]}; t['st']={q:STAT[y][q] for q in [*u,*(z[0] for z in t['sq']+t['lo'])] if q in STAT.get(y,{})}; TB[hsh(k,nt)][k]=t
 for b in range(nt): dump(f'teams/{b}.json',TB[b])
 def stat(r):
     by=C.defaultdict(lambda:[0,0,0,0])
