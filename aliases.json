@@ -204,7 +204,10 @@
     "ezzeddine-lagab": "azzeddine-lagab",
     "johan-ziesler": "johan-fredrik-ziesler",
     "frederic-obiang-essono": "frederic-obiang",
-    "nur-amiraul-fakhruddin-mazuki": "nur-amirul-marzuki"
+    "nur-amiraul-fakhruddin-mazuki": "nur-amirul-marzuki",
+    "gorgy-pop-stefanov": "gorgi-popstefanov",
+    "mohd-che-shahrulnizam": "mohd-shahrulnizam-che-samsudin",
+    "grianni-tamuridise": "ioannis-tamouridis"
   },
   "_same": "Samme rytter skrevet på to måder (stavefejl på forummet eller navneskift i databasen): variant -> rigtig side",
   "rider_flags": {
@@ -266,5 +269,21 @@
     "mr-dope",
     "pat-mcquaid",
     "tony-blair"
-  ]
+  ],
+  "managers": {
+    "mhaley45": "Mhaley45",
+    "roro_352": "Roro_352",
+    "Knockout": "knockout",
+    "dubbeldekker": "DubbelDekker",
+    "levi4life": "Levi4life",
+    "Avin Wagunnson": "Avin Wargunnson",
+    "Crue True": "CrueTrue",
+    "abhishekLFC": "AbhishekLFC",
+    "alekr00": "alexkr00",
+    "niconico (A_Schleck)": "niconico",
+    "Baseballover312": "baseballlover312",
+    "ste117": "Ste117",
+    "Cio93": "cio93",
+    "bushwackers": "Bushwackers"
+  }
 }

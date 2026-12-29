@@ -37,10 +37,12 @@ PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data
 def planned(y,sl):
     """Løbet i sæsonens kalender. Små staveforskelle ('Tour du Romandie') accepteres."""
     c=CAL.get(y,{}); m=sl if sl in c else next((k for k in c if line(k)==line(sl)),None) or next(iter(difflib.get_close_matches(sl,c,1,.8)),None); return m,c.get(m)
+MGR=alias.get('managers',{})
 TF=json.load(open('data/ref/team-flags.json',encoding='utf-8'))      # hold uden flag i kilderne: sat ud fra navn, forummets holdliste for 2012 eller rytternes lande
 for q in REF.values():
     for k,t in q['t'].items():
         if not t.get('nat') and k in TF: t['nat']=[TF[k]]
+        t['managers']=[MGR.get(n,n) for n in t.get('managers') or []]      # samme manager, stavet på én måde i alle sæsoner
         if t.get('managers')==['n','a']: t.update(managers=[],div=None)      # "n/a": pladsholdere for ryttere uden hold, ikke rigtige hold
 MERGE=alias.get('same',{})                  # én side pr. rytter, også når navnet er stavet på flere måder
 NM={}
@@ -97,6 +99,11 @@ for R in files:                           # stavefejl i opslagene rettes til ryt
             if q[2]=='AGRICOLE': q[2]='Credit Agricole'
         for q in s.get('otl',[]):
             if (k:=slug(q[0])) in MERGE: q[0]=NM[MERGE[k]]
+for R in files:                           # samme rytter under to navne i samme løb: den bedste placering bliver stående
+    if R.get('extra'):
+        for s in R['stages'].values():
+            for q in s['tables'].values():
+                seen=set(); q['rows']=[r for r in q['rows'] if len(r)!=4 or not((k:=slug(r[1])) in seen or seen.add(k))]
 HIDE=set(alias.get('hidden_riders',[]))   # ikke rigtige ryttere: fjernes fra resultaterne, de øvriges placering står som på forummet
 for R in files:
     for s in R['stages'].values():
