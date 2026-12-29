@@ -114,9 +114,12 @@ def rebuild():
         if q.get('type'): s['type']=q['type']
         for k,x in q['tables'].items():
             x=copy.deepcopy(x)
+            if q['src'] in('pic','late'): T[k]=x; continue      # aflæst af et billede eller et senere indlæg: listen er hel, som den står der
             if k in T and T[k]['rows'][0][0]>1: T[k]['rows']=[w for w in x['rows'] if w[0]<T[k]['rows'][0][0]]+T[k]['rows']      # top 10 var kun et billede
             elif k not in T: T[k]=x; s['part']=q['src']=='text' or 'stage' not in q['tables']
-        s['reb']=q['src']
+        if q['src'] in('pic','late'): s['part']='stage' not in T or q['src']=='pic' and bool({'stage','ttt'}&set(q['tables'])) and len(T['stage']['rows'])<40
+        if q.get('back'): s['back']=q['back']
+        s['reb']=q['src'] if q['src']!='pic' or s['part'] else 'late'
 rebuild(); files.sort(key=lambda q:(q['season'],slug(q['name'])))
 def cut(T):
     """Manglende overskrift i tråden: to lister er læst som én, og placeringerne begynder forfra midtvejs"""
@@ -429,6 +432,7 @@ for R in map(clean,files):
         c=size[i]; a,g=(len(s['tables'].get(k,{}).get('rows',[])) for k in('stage','gc')); ok=c>0 and c>=max(size[i:],default=0)
         if ok and (c%5==0 and c<=100 or c<60): ok=bool(was) and (c>=.85*was or c%5 and a==g)      # rundt tal eller kort liste: et uddrag, medmindre feltet i forvejen var så lille
         if ok and was and c<.6*was: ok=a==g and c%5>0                    # et stort fald i feltet skal ses i begge lister
+        if any(q.get('back') for _,q in S[:i+1]): ok=False               # arrangøren tog de faldne ryttere med igen
         full.append(ok); was=c if ok else was
     lastseen={k:i for i,h in enumerate(alive) for k in h}; quit_={k:q for k,j in lastseen.items() if (q:=next((i for i in range(j+1,len(S)) if full[i]),None)) is not None}
     for i,(n,s) in enumerate(S+([('final',final)] if final else [])):
@@ -441,10 +445,11 @@ for R in map(clean,files):
             tb[k]={'rows':rows,**({'lead':t['lead']} if 'lead' in t else {})}
         out=[k for k,j in quit_.items() if j==i] if i<len(here) and i else []
         st={'n':n,'tid':s['tid'],'date':when[id(s)],'posted':s['posted'],'type':s['type'],'t':tb}
-        if s.get('reb')=='text':
+        if s.get('reb') in('text','pic'):
             a=max((r[0] for r in (T.get('stage') or T.get('ttt') or {'rows':[[0]]})['rows']),default=0); st['part']=1
-            if a: st['note']='The results were not exported to the forum. '+('The team times' if s['type']=='TTT' else f'The result shown')+' below '+('are' if s['type']=='TTT' else 'is')+' taken from the text of the race report.'
+            if a: st['note']='The results were not exported to the forum. '+('The team times' if s['type']=='TTT' else f'The result shown')+' below '+('are' if s['type']=='TTT' else 'is')+' taken from '+('a picture in' if s['reb']=='pic' else 'the text of')+' the race report.'
         elif s.get('crew') and SC: st['note']='The post only has the team result. MG Points go to the five best placed riders of each team in the general classification.'
+        if s.get('back'): st['note']=s['back']
         if s.get('wl'): st['note']='Only the winner is known. The name is from a season win list, as the result has not been found on the forum.'
         if nt:=PATCH.get(str(s['tid']),{}).get('note'): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Wrong table',nt])
         for z in('nations','shared'):
@@ -490,7 +495,7 @@ for R in map(clean,files):
             if p is None: continue
             riders[k]['res'].append([rid,num,when[id(s)],p,gc.get(k),g,t,s['type'],give(k,t,pay.pop(k,{}))]+([wear[k]] if k in wear and t not in nopay else []))
             e=entry(k,t); e[0]=p if one else gc.get(k,e[0])
-            q=teams[t]['riders'].setdefault(k,[riders[k]['name'],0,0,0,0]); q[1]+=1
+            q=teams[t]['riders'].setdefault(k,[riders[k]['name'],0,0,0,0]); q[1]+=2 if one else 1
             if ttt: continue
             for a,b in((p==1,0),(p<=3,1),(p<=10,2)): q[2+b]+=a; teams[t]['tot'][b]+=a
             if p<=10: teams[t]['res'].append([rid,num,when[id(s)],p,k,riders[k]['name']])
@@ -656,7 +661,7 @@ def stat(r):
     by=C.defaultdict(lambda:[0,0,0,0])
     for x in r['res']:
         if x[0] in EXID or x[1] in('points','kom','youth','teams') or x[3]=='DNF': continue
-        q=by[int(x[0][:4])]; q[0]+=x[1]!='gc'
+        q=by[int(x[0][:4])]; q[0]+=0 if x[1]=='gc' else 2 if x[1]=='day' else 1      # et endagsløb koster to løbsdage
         if x[7]!='TTT': q[1]+=x[3]==1; q[2]+=x[3]<=3; q[3]+=x[3]<=10
     return by
 extra=[r for r in races if r.get('extra')]; races=[r for r in races if not r.get('extra')]
