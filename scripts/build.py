@@ -8,6 +8,7 @@ def dump(p,o):
     json.dump(o,open(p,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 shutil.rmtree(OUT,ignore_errors=True)
 REF={}
+BUILT=D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
 for p in glob.glob('data/ref/2*.json'):
     r=json.loads(re.sub(r'\[/?url[^\]]*\]','',re.sub(r' ?– ?',' - ',open(p,encoding='utf-8').read()))); REF[int(p[-9:-5])]={'r':{slug(x[1]):x for x in r['riders']},'t':{slug(t['name']):t for t in r['teams']}}
 NONE={'r':{},'t':{}}
@@ -45,6 +46,20 @@ for q in REF.values():
         if not t.get('nat') and k in TF: t['nat']=[TF[k]]
         t['managers']=[MGR.get(n,n) for n in t.get('managers') or []]      # samme manager, stavet på én måde i alle sæsoner
         if t.get('managers')==['n','a']: t.update(managers=[],div=None)      # "n/a": pladsholdere for ryttere uden hold, ikke rigtige hold
+TWIN=alias.get('namesakes',[])              # to forskellige ryttere med samme navn: skilles ad på sæson og hold, så de får hver sin side
+def twin(n,y,team=''):
+    for q in TWIN:
+        if slug(n)==slug(q['name']) and q['from']<=y<=q['to'] and (str(y) not in q.get('teams',{}) or any(slug(team or '').startswith(p) for p in q['teams'][str(y)])): return q['new']
+    return n
+for q in TWIN:
+    a,b=slug(q['name']),slug(q['new'])
+    for y in REF:
+        if not q['from']<=y<=q['to']: continue
+        L=[x for x in json.load(open(f'data/ref/{y}.json',encoding='utf-8'))['riders'] if slug(x[1])==a]; me=next((x for x in L if x[0]==q['id']),None); you=next((x for x in L if x[0]!=q['id']),None)
+        if me is None and str(y) in q.get('ref',{}): me=[q['id'],q['name'],q['ref'][str(y)],q['nat'],q['born'],None,None]
+        if me: REF[y]['r'][b]=[me[0],q['new'],*me[2:]]
+        if you: REF[y]['r'][a]=you
+        elif REF[y]['r'].get(a,[None])[0]==q['id']: del REF[y]['r'][a]
 MERGE=alias.get('same',{})                  # én side pr. rytter, også når navnet er stavet på flere måder
 NM={}
 for y in sorted(REF):
@@ -97,6 +112,13 @@ def cut(T):
 for q in files:
     for x in q['stages'].values(): cut(x['tables'])
 for R in files:
+    if TWIN:
+        for x in R['stages'].values():
+            for t in x['tables'].values():
+                for w in t['rows']:
+                    if len(w)==4 and isinstance(w[1],str): w[1]=twin(w[1],R['season'],w[2])
+            for w in x.get('otl') or []:
+                if len(w)>1: w[0]=twin(w[0],R['season'],w[1])
     if q:=ST.get(str(R['season'])):
         for s in R['stages'].values():
             for r in [r for t in s['tables'].values() for r in t['rows']]+[r for r in s.get('otl') or [] if len(r)>1]:
@@ -525,6 +547,7 @@ for k,r in riders.items():
     r['res']=list({(x[0],x[1]):x for x in reversed(r['res'])}.values())[::-1]     # to ryttere med samme navn i samme løb: kun én løbsdag
     r['res'].sort(key=lambda x:(order[x[0]],isinstance(x[1],str),x[1] if isinstance(x[1],int) else 0),reverse=True)
     if k in INFO: x=INFO[k]; r.update(nat=iso(k),born=x[4],height=x[5],weight=x[6])
+    if k in alias.get('born',{}): r['born']=alias['born'][k]
     if k in EXTRA:
         r['nat']=iso(k); r['born']=r.get('born') or EXTRA[k].get('born'); r['name']=EXTRA[k].get('name',r['name'])
     r['st']={y:STAT[y][k] for y in sorted(STAT,reverse=True) if k in STAT[y]}
@@ -532,6 +555,7 @@ for k,r in riders.items():
 # Officielle ranglister: links for alle sæsoner, og selve listerne for dem, der ikke kan beregnes
 OF={'src':{k:v for k,v in json.load(open('data/ref/official.json',encoding='utf-8')).items()},'old':{}}; MISS=C.Counter()
 for k,q in json.load(open('data/ref/official-old.json',encoding='utf-8')).items():
+    for w in q['r']: w[1]=twin(w[1],int(k[:4]),w[2])
     y=int(k[:4]); TY={i:t for i,t in teams.items() if t['season']==y}; RY={i:r for i,r in riders.items() if str(y) in r['teams']}
     def ot(n):
         i=f'{slug(n)}-{y}'
@@ -745,10 +769,11 @@ MARK=lambda y:news.marks(y,races,riders,teams,LINE,EXID,FLAG['flags'],iso); mark
 if os.environ.get('MGCS_DEBUG'): [print('MILEPÆL',y,k,v) for y in(now-1,now) for k,v in MARK(y).items()]
 hot=NEWS(FEED[:6]); topr=sorted([[r[0],r[1],r[3],q[5],q[7]] for r in RL for q in r[2] if q[0]==now and q[9]=='PT' and q[7]],key=lambda x:(-x[4],x[1]))[:10]
 if os.environ.get('MGCS_DEBUG'): [print('NYHED',h['why'] if h.get('why') else '-',h['news']) for i in range(0,150,3) for h in NEWS(FEED[i:i+3])]
-dump('index.json',{'nopts':sorted({r['season'] for r in races if not P.scale(r['season'])}|{int(k[:4]) for k in OF['old']}),'nz':sorted({r['season'] for r in races if not P.scale(r['season'])}),'hot':hot,'mark':mark,'topr':topr,'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'cal':cal,'feed':feed,'top':top,'races':[{k:v for k,v in r.items() if k!='log'} for r in races],
+dump('index.json',{'nopts':sorted({r['season'] for r in races if not P.scale(r['season'])}|{int(k[:4]) for k in OF['old']}),'nz':sorted({r['season'] for r in races if not P.scale(r['season'])}),'hot':hot,'mark':mark,'topr':topr,'built':BUILT,'rb':nb,'tb':nt,'flags':FLAG['flags'],'cal':cal,'feed':feed,'top':top,'races':[{k:v for k,v in r.items() if k!='log'} for r in races],
  'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc'],LINE[k]] for k,t in teams.items()],key=lambda x:x[1].lower())})
 h=open('site/index.html',encoding='utf-8').read()
 for f in('app.js','style.css'): h=re.sub(re.escape(f)+r'(\?v=\w+)?"',f'{f}?v={zlib.crc32(open("site/"+f,"rb").read()):08x}"',h)
+dump('version.json',{'b':BUILT,'a':''.join(re.findall(r'(?:style\.css|app\.js)\?v=(\w+)',h))})      # åbne sider spørger her, om der er kommet nyt
 open('site/index.html','w',encoding='utf-8').write(h)
 for n in notes: print('OBS',n)
 print(len(races),'løb',len(riders),'ryttere',len(teams),'hold;',sum(k not in INFO for k in riders),'ryttere uden oplysninger')

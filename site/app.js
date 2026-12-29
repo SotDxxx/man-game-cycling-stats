@@ -583,8 +583,19 @@ async function go(again){fresh=!!again;
   try{const I=await get('index.json');if(me!=turn)return;ver=encodeURIComponent(I.built);FL=I.flags;NP=I.nopts||[];NZ=I.nz||NP;Z=v!='notes'&&v!='races'&&v!='world'&&NZ.includes(+(location.hash.match(/-(20\d\d)(?=--|$|-)/)||location.hash.match(/--(20\d\d)/)||[])[1])?'–':0;$('#built').textContent='Updated '+day(I.built.slice(0,10));if(['riders','rankings','world','stats','rider','nations','nation'].includes(v))I.riders??=await get('riders.json');if(['rider','race','champs','series','u23','nation'].includes(v))I.ex??=await get('champs.json');THAS??=new Set(I.teams.map(t=>t[0]));if(me!=turn)return;await(Object.hasOwn(V,v)?V[v]:V.none)(I,...a);if(v=='race'&&/^stage-/.test(a[1])){const x=mkx((I.mark||{})[a[0]+'|'+a[1].slice(6)]),q=main.querySelector('.lead1');if(x)q?q.insertAdjacentHTML('beforeend',x):main.querySelector('.wrap .cols')?.insertAdjacentHTML('beforebegin',x)}if(v=='race'&&/^\d{4}/.test(a[0])&&NP.includes(+a[0].slice(0,4))&&!NZ.includes(+a[0].slice(0,4))&&!I.ex?.some(r=>r.id==a[0]))main.querySelector(':scope>.wrap:last-child')?.insertAdjacentHTML('beforeend',`<p class="note">No race calendar for ${a[0].slice(0,4)} has been found. HC and C1 were worked out by matching the results and the points scale with the official final rankings. C2HC and C2 races gave no points in those rankings.</p>`);foot()}
   catch(e){if(me!=turn)return;if(!again){wipe();return go(true)}console.error(e);main.innerHTML='<p class="wrap" style="padding-top:24px">The results could not be loaded. Reload the page to try again.</p>'}
 }
+// Nye resultater kommer af sig selv: siden spørger efter en ny version, når man skifter side, vender tilbage til fanen og hvert femte minut.
+// Er der nyt, vises det straks på forsiden og ellers ved næste klik, så teksten aldrig skifter, mens man læser den.
+const APP=[$('link[rel=stylesheet]'),$('script[src^="app.js"]')].map(e=>(e?.getAttribute('href')||e?.getAttribute('src')||'').split('v=')[1]||'').join('');
+let asked=0,moved=false;
+const atHome=()=>!location.hash||location.hash=='#home';
+async function look(wait,click){if(Date.now()-asked<wait||document.hidden)return;asked=Date.now();
+  try{const q=await(await fetch('data/version.json',{cache:'no-cache'})).json(),b=(await get('index.json')).built;moved=!!q.a&&q.a!=APP;if(q.b==b&&!moved)return;
+    if(q.b!=b)wipe();if(click||atHome()&&scrollY<250){if(moved)return again();await go()}}catch(e){}}
+const again=()=>{try{if(sessionStorage.getItem('app')==APP)return go();sessionStorage.setItem('app',APP)}catch(e){return go()}location.reload()};
+addEventListener('visibilitychange',()=>look(3e4));addEventListener('pageshow',e=>e.persisted&&look(0));setInterval(()=>look(29e4),3e5);
+document.addEventListener('click',e=>{const a=e.target.closest?.('a[href="#home"]');if(a&&atHome()){scrollTo(0,0);look(0,true)}});
 let prev='';
-addEventListener('hashchange',()=>{const r=location.hash.split('--').slice(0,2).join();go().then(()=>{if(r!=prev||!r.startsWith('#race'))scrollTo(0,0);prev=r})});
+addEventListener('hashchange',()=>{if(moved){moved=false;return again()}look(3e4,true);const r=location.hash.split('--').slice(0,2).join();go().then(()=>{if(r!=prev||!r.startsWith('#race'))scrollTo(0,0);prev=r})});
 // Links til forummet åbner i en ny fane, så man bliver på siden
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href*="//pcmdaily.com"]');if(a){a.target='_blank';a.rel='noopener'}},true);
 // Lyst eller mørkt: følger enheden, indtil man selv vælger; valget huskes i browseren

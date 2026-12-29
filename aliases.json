@@ -290,5 +290,67 @@
   "ste117": "Ste117",
   "Cio93": "cio93",
   "bushwackers": "Bushwackers"
+ },
+ "namesakes": [
+  {
+   "name": "Anders Lund",
+   "new": "Anders Lund (NOR)",
+   "id": 5844,
+   "nat": "NOR",
+   "born": "1988-02-28",
+   "from": 2009,
+   "to": 2017,
+   "teams": {
+    "2009": [
+     "philips"
+    ],
+    "2010": [],
+    "2011": [
+     "team-falcon"
+    ],
+    "2012": [
+     "aker"
+    ],
+    "2013": [
+     "aker"
+    ]
+   },
+   "ref": {
+    "2009": "Philips - Hummel",
+    "2011": "Team Falcon-Husqvarna",
+    "2012": "Aker Solutions - Bergans",
+    "2013": "Aker - MOT"
+   }
+  },
+  {
+   "name": "Marco Zanotti",
+   "new": "Marco Zanotti (1988)",
+   "id": 1056,
+   "nat": "ITA",
+   "born": "1988-09-10",
+   "from": 2011,
+   "to": 2099
+  },
+  {
+   "name": "Connor Brown",
+   "new": "Connor Brown (USA)",
+   "id": 728,
+   "nat": "USA",
+   "born": "1996-11-09",
+   "from": 2018,
+   "to": 2019
+  },
+  {
+   "name": "Gunnar Dahl-Olsen",
+   "new": "Gunnar Dahl-Olsen (2002)",
+   "id": 873,
+   "nat": "FAR",
+   "born": "2002-01-12",
+   "from": 2024,
+   "to": 2099
+  }
+ ],
+ "born": {
+  "ahmet-orken": "1993-03-12"
  }
 }
