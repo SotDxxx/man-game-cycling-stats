@@ -37,6 +37,7 @@ PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data
 def planned(y,sl):
     """Løbet i sæsonens kalender. Små staveforskelle ('Tour du Romandie') accepteres."""
     c=CAL.get(y,{}); m=sl if sl in c else next((k for k in c if line(k)==line(sl)),None) or next(iter(difflib.get_close_matches(sl,c,1,.8)),None); return m,c.get(m)
+CLSX={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data/ref/classes-*.json')}; DUMP={int(y):[] for y in os.environ.get('MGCS_DUMP','').split(',') if y}
 MGR=alias.get('managers',{})
 TF=json.load(open('data/ref/team-flags.json',encoding='utf-8'))      # hold uden flag i kilderne: sat ud fra navn, forummets holdliste for 2012 eller rytternes lande
 for q in REF.values():
@@ -334,6 +335,8 @@ for R in map(clean,files):
     if y<2014 and level=='PT/PTHC': level='PT'                     # ProTour HC fandtes ikke endnu
     if plan: level={'GT':'PT','Monument':'PT','PCT GTM':'HC','CT GTM':'C2'}.get(plan['cls'],plan['cls'])     # kalenderen er facit
     elif CAL.get(y) and not X: notes.append(f"{R['name']} {y} findes ikke i kalenderen; kategori {level} er forummets"); PUBLIC.append([rid,y,None,None,'Class','The race is not in the season calendar. The forum category is shown and no MG Points are given.'])
+    if y in CLSX and not X: level=CLSX[y].get(sl,level)            # kategorier uden kalender: udledt af de officielle slutranglister
+    if os.environ.get('MGCS_CLASS') and y in DUMP and not X and level!='PT': level=os.environ['MGCS_CLASS']
     cat=shown(plan,ck or sl,level)
     guest=({'PT':('PCT','CT','DEV'),'PTHC':('CT','DEV')} if P.scale(y) else {}).get(level,())
     wild=[t for t,d in allt.items() if d in guest]
@@ -351,6 +354,7 @@ for R in map(clean,files):
     def entry(k,t): return teams[t]['races'].setdefault(rid,{}).setdefault(k,[None,0,0,0,0,0,0])
     def give(k,t,parts):
         v=sum(parts.values())
+        if y in DUMP: DUMP[y].append([rid,k,allt.get(t),v,list(parts.items())])
         if not v or t in nopay: return 0
         e=entry(k,t)
         for c,x in parts.items(): e[c]+=x
@@ -537,6 +541,12 @@ for k,q in json.load(open('data/ref/official-old.json',encoding='utf-8')).items(
         i=rd(n,t); MISS[k]+=not i; B.append([p,i,riders[i]['name'] if i else n,iso(i) if i else None,ot(t),t,v])
     OF['old'][k]={'t':A,'r':B,'src':q['src']}; print('officiel',k,len(A),'hold, uden side',[a[2] for a in A if not a[1]],len(B),'ryttere, uden side',MISS[k],[b[2] for b in B if not b[1]][:8])
 # Pointene regnes med i alle totaler. Kun hold og ryttere i listens egen division: point som wildcard i en anden division tæller ikke
+for y in {int(k[:4]) for k in OF['old']}:                     # skala og officiel liste for samme sæson: løbene viser beregnede point, sæsonens total er den officielle
+    if P.scale(y):
+        for t in teams.values():
+            if t['season']==y: t['pts']=t['wc']=0
+        for q in riders.values():
+            if str(y) in q['teams']: q['pts'][str(y)]=q['wc'][str(y)]=0
 OFY=C.Counter(); div=lambda t:teams[t].get('div') if t in teams else None
 for k,q in OF['old'].items():
     y,dv=int(k[:4]),k[5:]
@@ -717,10 +727,17 @@ dump('official.json',OF)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])
 json.dump([TYPED,ODD],open('/tmp/typed.json','w')) if os.environ.get('MGCS_DEBUG') else None
-dump('index.json',{'nopts':sorted({r['season'] for r in races if not P.scale(r['season'])}),'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'cal':cal,'feed':feed,'top':top,'races':[{k:v for k,v in r.items() if k!='log'} for r in races],
+import news
+FEED=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])
+NEWS=lambda L:news.make(L,races,riders,EXID,FLAG['flags'],lambda i:json.load(open(f'site/data/races/{i}.json',encoding='utf-8')),iso)
+hot=NEWS(FEED[:3])
+if os.environ.get('MGCS_DEBUG'): [print('NYHED',h['why'] if h.get('why') else '-',h['news']) for i in range(0,150,3) for h in NEWS(FEED[i:i+3])]
+dump('index.json',{'nopts':sorted({r['season'] for r in races if not P.scale(r['season'])}|{int(k[:4]) for k in OF['old']}),'nz':sorted({r['season'] for r in races if not P.scale(r['season'])}),'hot':hot,'built':D.datetime.now(D.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),'rb':nb,'tb':nt,'flags':FLAG['flags'],'cal':cal,'feed':feed,'top':top,'races':[{k:v for k,v in r.items() if k!='log'} for r in races],
  'teams':sorted([[k,t['name'],t['season'],len(t['riders']),*t['tot'],t.get('div'),' & '.join(t.get('managers',[])),t.get('nat'),t['pts'],t['wc'],LINE[k]] for k,t in teams.items()],key=lambda x:x[1].lower())})
 h=open('site/index.html',encoding='utf-8').read()
 for f in('app.js','style.css'): h=re.sub(re.escape(f)+r'(\?v=\w+)?"',f'{f}?v={zlib.crc32(open("site/"+f,"rb").read()):08x}"',h)
 open('site/index.html','w',encoding='utf-8').write(h)
 for n in notes: print('OBS',n)
 print(len(races),'løb',len(riders),'ryttere',len(teams),'hold;',sum(k not in INFO for k in riders),'ryttere uden oplysninger')
+
+for y,v in DUMP.items(): json.dump(v,open(f'/tmp/dump-{y}.json','w'))
