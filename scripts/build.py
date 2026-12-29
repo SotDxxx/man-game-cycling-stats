@@ -86,6 +86,16 @@ def audit(R):
             if k not in T: public(R,n,'Missing table',f"The final {KN[k]} classification is not in the post, so no MG Points are given for it.")
 races=[]; notes=[]; USED=set(); CALID={}
 files=[json.loads(open(p,encoding='utf-8').read().replace('&#322;','ł')) for p in sorted(glob.glob('data/results/*/*.json'))]
+def cut(T):
+    """Manglende overskrift i tråden: to lister er læst som én, og placeringerne begynder forfra midtvejs"""
+    for a,b in(('stage','gc'),('points','kom')):
+        if a not in T: continue
+        R=T[a]['rows']; k=next((i for i in range(10,len(R)) if isinstance(R[i][0],int) and isinstance(R[i-1][0],int) and R[i][0]<=R[i-1][0]-(60 if a=='stage' else 8)),0)
+        if not k: continue
+        X=R[k:]; T[a]['rows']=R[:k]
+        if X[0][0]==1 and b not in T: T[b]={'rows':X} if b=='kom' else {'rows':[[*X[0][:3],0],*X[1:]],'lead':X[0][3]}
+for q in files:
+    for x in q['stages'].values(): cut(x['tables'])
 for R in files:
     if q:=ST.get(str(R['season'])):
         for s in R['stages'].values():
@@ -512,6 +522,7 @@ for y,f in REF.items():
 if os.environ.get('MGCS_DEBUG'): print('trup uden hold',len(NOSQ),NOSQ.most_common(25))
 RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['season'],r.get('extra',0),r['from'] or '',(r['log'][-1][-1] or 0) if r['log'] else 0) for r in races}      # kalenderorden
 for k,r in riders.items():
+    r['res']=list({(x[0],x[1]):x for x in reversed(r['res'])}.values())[::-1]     # to ryttere med samme navn i samme løb: kun én løbsdag
     r['res'].sort(key=lambda x:(order[x[0]],isinstance(x[1],str),x[1] if isinstance(x[1],int) else 0),reverse=True)
     if k in INFO: x=INFO[k]; r.update(nat=iso(k),born=x[4],height=x[5],weight=x[6])
     if k in EXTRA:
