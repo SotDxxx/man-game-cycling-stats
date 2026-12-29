@@ -256,10 +256,14 @@
   },
   "season_teams": {
     "2008": {
-      "team-slipstream": "Slipstream"
+      "team-slipstream": "Slipstream",
+      "letua-cycling-team": "ProCycling - BBC"
     },
     "2012": {
       "alstorm-bic-pro-cycling": "Alstom - Bic"
+    },
+    "2009": {
+      "virgin-media-caisse-d-epargne": "Virgin Media Pro Cycling Team"
     }
   },
   "hidden_riders": [

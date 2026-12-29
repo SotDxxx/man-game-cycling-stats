@@ -220,7 +220,11 @@ def clean(R):
     first=lambda n:slug(n).split('-')[0]
     def known(n):                              # 'SEE Turtels', 'JEWA TIROL' og lignende -> holdets rigtige navn
         if not ref['t'] or slug(n) in ref['t']: return n
-        m=difflib.get_close_matches(slug(n),ref['t'],1,.86) or [k for k in ref['t'] if k.startswith(slug(n)+'-') or slug(n).startswith(k+'-')][:1] or [k for k in difflib.get_close_matches(slug(n),ref['t'],1,.6) if first(k)==first(n)]
+        core=lambda k:re.sub(r'^(the-)?team-|-(cycling-)?team$','',k); c=core(slug(n)); K={core(k):k for k in ref['t']}
+        if len(c)<3 or re.search('control|national',c): return n      # 'Team 1', 'Team A' og 'The Control Team' er fyldhold, ikke rigtige hold
+        m=difflib.get_close_matches(c,K,1,.86) or [k for k in K if k.startswith(c+'-') or c.startswith(k+'-')][:1] or [k for k in difflib.get_close_matches(c,K,1,.6) if k.split('-')[0]==c.split('-')[0]]
+        m=[K[k] for k in m]
+        if m and os.environ.get('MGCS_DEBUG') and not {w for w in slug(n).split('-') if len(w)>2 and w not in('team','cycling','pro')}&set(m[0].split('-')): print('NAVN',R['season'],n,'=>',ref['t'][m[0]]['name'])
         return ref['t'][m[0]]['name'] if m else n
     fix={}
     for s in R['stages'].values():
@@ -572,14 +576,35 @@ extra=[r for r in races if r.get('extra')]; races=[r for r in races if not r.get
 races.sort(key=lambda r:(r['log'][-1][-1] or 0) if r['log'] else 0,reverse=True)
 # index.json er lille og hentes altid; ryttere.json (stor) kun når en side skal bruge den.
 cal={y:[[r['name'],r['nat'],shown(r,k,r['cls']),r.get('date'),r['stages'],k,PROF.get(y,{}).get(k,{}).get('n',0),CALID.get((y,k)),line(k)] for k,r in sorted(c.items(),key=lambda q:q[1].get('date') or [99])] for y,c in CAL.items() if y>=max(r['season'] for r in races) or any(r['season']==y for r in races)}
-# Et holds historik følger manageren: hvert hold kobles til højst ét hold i sæsonen lige før. Holder en manager pause og vender tilbage, er det et nyt hold. Udviklingshold og andre hold holdes adskilt.
-LINE={}; taken=set()
-for k,t in sorted(teams.items(),key=lambda q:-q[1]['season']):
-    LINE.setdefault(k,k); m=set(t.get('managers') or []); dev=t.get('div')=='DEV'
-    real=lambda q:bool(q.get('div') or q.get('managers'))
-    if not real(t): continue              # gæstehold er ikke en del af nogens historik
-    old=[(q['season'],slug(q['name'])==slug(t['name']),len(m&set(q.get('managers') or [])),j) for j,q in teams.items() if q['season']==t['season']-1 and j not in taken and real(q) and (q.get('div')=='DEV')==dev and (m&set(q.get('managers') or []) or not(m and q.get('managers')) and slug(q['name'])==slug(t['name']))]
-    if old: j=max(old)[3]; taken.add(j); LINE[j]=LINE[k]
+# Et holds historik følger manageren, fra sæson til sæson. Har han flere hold samme år, afgør beviserne, hvilke to der hører sammen: fælles sponsornavn,
+# ryttere, der går igen, og divisionen. Holder han pause og vender tilbage, er det et nyt hold. Udviklingshold og B-hold holdes adskilt.
+LINE={k:k for k in teams}; NEXT={}
+FILL={'team','pro','cycling','procycling','the','and','racing','project','club','bank','group','sport','sports','continental','presented','professional','development','air','airlines','procyclingteam','p','b','pb','acc','by','of','for','com'}
+words=lambda n:{w for w in slug(n).split('-') if len(w)>2 and w not in FILL}
+isb=lambda t:bool(re.search(r' B$',t['name'])); real=lambda t:bool(t.get('div') or t.get('managers')); crew=C.defaultdict(set)
+for k,t in teams.items(): crew[k]={x[0] for x in t['riders']}|set(SQ.get(k,{}))
+EV=[]
+def near(a,b):
+    """Hvor meget taler for, at hold a i den ene sæson er hold b i den næste? (navn, ryttere, division)"""
+    A,B=teams[a],teams[b]; w=words(A['name'])&words(B['name']); same=slug(A['name'])==slug(B['name']); r=len(crew[a]&crew[b])/max(1,min(len(crew[a]),len(crew[b]))); d=A.get('div')==B.get('div')
+    return 4*same+3*bool(w)+5*r+.5*d,bool(w or same),r,d
+for y in range(min(REF),max(REF)):
+    now=[k for k,t in teams.items() if t['season']==y and real(t)]; nxt=[k for k,t in teams.items() if t['season']==y+1 and real(t)]; PAIR=[]
+    for a in now:
+        for b in nxt:
+            A,B=teams[a],teams[b]; ma,mb=set(A.get('managers') or []),set(B.get('managers') or [])
+            if (A.get('div')=='DEV')!=(B.get('div')=='DEV') or isb(A)!=isb(B) or not(ma&mb or not(ma and mb) and slug(A['name'])==slug(B['name'])): continue
+            PAIR.append((*near(a,b),a,b))
+    left=lambda q,L:[k for k in L if set(teams[k].get('managers') or [])&set(teams[q].get('managers') or []) and not isb(teams[k]) and (teams[k].get('div')=='DEV')==(teams[q].get('div')=='DEV')]
+    ga=set(); gb=set()
+    for sc,w,r,d,a,b in sorted(PAIR,reverse=True):
+        if a in ga or b in gb: continue
+        if not w and r<.2 and (len(left(a,nxt))>1 or len(left(b,now))>1) and (ga&set(left(b,now)) or gb&set(left(a,nxt))) and not d: EV.append(('ikke koblet',a,b,round(r,2))); continue      # hans andet hold er allerede fundet, og intet taler for dette
+        ga.add(a); gb.add(b); NEXT[a]=b
+        if len(left(a,nxt))>1 or len(left(b,now))>1: EV.append((a,b,'navn' if w else '',round(r,2),'div' if d else ''))
+for k in sorted(teams,key=lambda q:-teams[q]['season']):
+    if k in NEXT: LINE[k]=LINE[NEXT[k]]
+if os.environ.get('MGCS_DEBUG'): [print('KOBLING',*e) for e in EV]
 feed=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])[:10]
 # Hvor rytteren er nu, efter den nyeste database: hold, 'No Contract', eller 'Retired' (ikke i databasen, eller 37 år og uden kontrakt).
 NY=max(REF); today=D.date.today(); tkey=lambda n:slug(n) if slug(n) in REF[NY]['t'] else next((k for k in REF[NY]['t'] if slug(n) in k or k in slug(n)),None) or next(iter(difflib.get_close_matches(slug(n),REF[NY]['t'],1,.8)),None)
