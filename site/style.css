@@ -146,3 +146,4 @@ td:has(>.ar:hover),td:has(>.ln:hover),td:has(>.ln:focus){overflow:visible!import
 @media(max-width:600px){#spl{padding:12px 10px}#spl .lnk{margin-left:4px}}
 main section>h2>a:not(.f){text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:5px;text-decoration-thickness:2px}main section>h2>a:not(.f):hover{text-decoration-color:var(--hot)}
 .atl td small{display:block}.sm{display:none}.dst{border-bottom:1px dotted var(--soft)}td:has(>.dst:hover){overflow:visible!important}@media(max-width:600px){.atl .lg{display:none}.atl .sm{display:inline}}
+.wr td small.wpos{display:block}
