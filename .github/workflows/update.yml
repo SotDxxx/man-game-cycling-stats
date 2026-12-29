@@ -33,6 +33,10 @@ jobs:
         if: github.event_name != 'push'
         continue-on-error: true
         run: python scripts/champs.py
+      - name: Find de officielle ranglister
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python scripts/official.py
       - name: Læs længden på nye løbsprofiler
         if: github.event_name != 'push'
         continue-on-error: true
