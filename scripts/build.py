@@ -223,7 +223,8 @@ SAME={}
 def tie(T,r,rows,part='pos'):
     """Point- og bjergtrøjen: ryttere med lige mange point deler placeringernes point (regel fra 2011, forummets tråd 11494)."""
     L=[q[0] for q in rows if q[3]==r[3]] if r[3] else []      # 0 = pointtallet er ikke oplyst ('n/a'): rækkefølgen i opslaget gælder
-    return P.at(T,r[0],part) if len(L)<2 else math.ceil(sum(P.at(T,p,part) for p in L)/len(L))
+    if len(L)<2: return P.at(T,r[0],part)
+    x=sum(P.at(T,p,part) for p in L); return max(1,x//len(L)) if x else 0      # rundes ned, dog mindst 1, når der er point at dele (reglen 'Ranking Points Calculation' fra 2013)
 NOTEAM=re.compile(r'\?|\d+|\+.*|free agents?|s\.t\.|',re.I)
 def clean(R):
     """Ret holdnavne pr. rytter, og fjern tabeller som tydeligvis hører til et andet løb."""
