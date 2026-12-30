@@ -163,3 +163,4 @@ main section>h2>a:not(.f){text-decoration:underline;text-decoration-color:var(--
 @media(max-width:640px){.pick{display:flex}#pair.half>section:last-child{display:none}#pair.half.so>section:first-child{display:none}#pair.half.so>section:last-child{display:block}}
 
 .nw{white-space:nowrap}.sub+.flt{margin-top:18px}
+.more{margin:10px 0 0}.more .lnk{display:inline-block;margin:0;padding:8px 14px;border:1px solid var(--line);border-radius:6px;font-weight:600;text-decoration:none;cursor:pointer}.more .lnk:hover{border-color:currentColor}
