@@ -251,6 +251,9 @@ def read(page,final=False):
     for k in('stage','gc','ttt','points','kom','youth','teams'):
         L=[(min(len(t['rows']),40) if k in('stage','gc') else len(t['rows']),q,i,t,m) for i,(kk,t,m,q) in enumerate(cand) if kk==k]
         if not L: continue
+        if k=='stage' and 'gc' not in ks and len(L)>1 and not re.search(r'(?i)<title>[^<]*(champion|stage|etape|olympic)',page):      # enkeltstart over to dage (endagsløb): resultatet er den samlede tid, ikke første afdeling
+            A=sorted((x for x in L if len(x[3]['rows'])>=30 and x[3].get('lead')),key=lambda x:-x[3]['lead'])
+            if len(A)>1 and A[1][3]['lead']>1800 and 1.8<A[0][3]['lead']/A[1][3]['lead']<2.3 and len(A[0][3]['rows'])>=.9*len(A[1][3]['rows']): L=A[:1]
         best=max(L,key=lambda x:(x[0],x[1],-x[2] if k=='stage' else x[2])); tables[k]=best[3]; warn+=best[4]
         if 'otl' in best[3]: tables['otl']=best[3].pop('otl')
     if tables.get('gc') and not {'points','kom'}&set(tables):         # overskrifterne er hele sætninger: brug den faste rækkefølge

@@ -225,11 +225,12 @@ def tie(T,r,rows,part='pos'):
     L=[q[0] for q in rows if q[3]==r[3]] if r[3] else []      # 0 = pointtallet er ikke oplyst ('n/a'): rækkefølgen i opslaget gælder
     if len(L)<2: return P.at(T,r[0],part)
     x=sum(P.at(T,p,part) for p in L); return max(1,x//len(L)) if x else 0      # rundes ned, dog mindst 1, når der er point at dele (reglen 'Ranking Points Calculation' fra 2013)
-TIED=[]
+TIED=[]; CUTT=set()
 def teamtie(S,ends,tid,rid):
     """Hold med samme tid i det endelige holdklassement: summen af placeringerne for holdets tre bedste på hver etape afgør det, laveste sum først.
-    Reglen er udledt af de officielle ranglister 2025-2026 (alle 14 tilfælde passer). Mangler en etape helt eller delvist, gælder rækkefølgen i opslaget."""
-    X=[]
+    Reglen er udledt af de officielle ranglister 2025-2026 (alle 14 tilfælde passer). Mangler en etape helt eller delvist, gælder rækkefølgen i opslaget.
+    Viser opslaget kun de første hold, og står den sidste lige med dem i pointzonen, regnes de udeladte hold på samme tid med."""
+    X=[]; GAP={}; NAMES={}
     for q in S:
         T=q['tables']; c=C.defaultdict(list)
         if 'stage' in T:
@@ -241,10 +242,18 @@ def teamtie(S,ends,tid,rid):
         else: return
         if q.get('part') or q.get('wl') or any(not isinstance(v,int) for L in c.values() for v in L): return
         X.append((n,{t:sorted(L)[:3] for t,L in c.items()}))
+        for t,L in c.items():
+            g=sorted(r[3] for r in T['stage']['rows'] if r[3] is not None and tid(r[2])==t)[:3] if 'stage' in T and q['type']!='TTT' else []
+            GAP[t]=GAP.get(t,0)+sum(g) if len(g)==3 and GAP.get(t,0) is not None else None
+        if 'stage' in T: NAMES.update({tid(r[2]):r[2] for r in T['stage']['rows']})
     big=max((n for n,_ in X if n),default=0)
     if any(n is not None and n<.6*big for n,_ in X) or big<60: return
     for q in ends:
         R=q['tables'].get('teams',{}).get('rows',[]); G=C.defaultdict(list)
+        if R and R[-1][2] is not None and next(i for i,r in enumerate(R) if r[2]==R[-1][2])<6:
+            same=[r for r in R if r[2]==R[-1][2]]; v0={GAP.get(tid(r[1])) for r in same}; inn={tid(r[1]) for r in R}
+            if len(v0)==1 and None not in v0:
+                for t in sorted(t for t,v in GAP.items() if v in v0 and t not in inn and all(len(c.get(t,[]))==3 for _,c in X)): R.append([len(R)+1,NAMES[t],R[-1][2]]); CUTT.add(rid)
         for i,r in enumerate(R):
             if r[2] is not None: G[r[2]].append(i)
         for I in G.values():
@@ -927,6 +936,6 @@ for f in('app.js','style.css'): h=re.sub(re.escape(f)+r'(\?v=\w+)?"',f'{f}?v={zl
 dump('version.json',{'b':BUILT,'a':''.join(re.findall(r'(?:style\.css|app\.js)\?v=(\w+)',h))})      # åbne sider spørger her, om der er kommet nyt
 open('site/index.html','w',encoding='utf-8').write(h)
 for n in notes: print('OBS',n)
-print('hold med samme tid omrokeret:',len({t[0] for t in TIED if t[1]<=10}),'løb'); print(len(races),'løb',len(riders),'ryttere',len(teams),'hold;',sum(k not in INFO for k in riders),'ryttere uden oplysninger')
+print('afkortede holdlister udvidet:',len(CUTT),sorted(CUTT)); print('hold med samme tid omrokeret:',len({t[0] for t in TIED if t[1]<=10}),'løb'); print(len(races),'løb',len(riders),'ryttere',len(teams),'hold;',sum(k not in INFO for k in riders),'ryttere uden oplysninger')
 
 for y,v in DUMP.items(): json.dump(v,open(f'/tmp/dump-{y}.json','w'))
