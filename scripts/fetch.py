@@ -1,17 +1,19 @@
 """Henter tråde fra KUN de tilladte delfora på pcmdaily.com.
-Alle tråde gemmes lokalt, så samme side ikke hentes to gange, og der er pause mellem hvert kald."""
+Alle tråde gemmes lokalt, så samme side ikke hentes to gange, og der er en pause for hver femte side."""
 import codecs,html,os,re,subprocess,time
 BASE='https://pcmdaily.com/forum/'
 FORUMS={28:'PT/PTHC',37:'HC/C1',124:'C2HC/C2'}
 ALLOWED={**FORUMS,45:'Other'}      # 45: mesterskaber og Tour de l'Avenir (hentes af champs.py)
-DELAY=float(os.environ.get('MGCS_DELAY','2'))
+DELAY=float(os.environ.get('MGCS_DELAY','1')); BURST=5; _n=0      # fem kald i træk, så et sekunds pause
 CACHE=os.environ.get('MGCS_CACHE','cache')
 # Forummet blander utf-8 og windows-1252 på samme side: læs utf-8, og fald tilbage tegn for tegn.
 def _fb(e): return e.object[e.start:e.end].decode('cp1252','replace'),e.end
 codecs.register_error('cp1252fb',_fb)
 def decode(b): return b.decode('utf-8','cp1252fb')
 def _get(u):
-    time.sleep(DELAY)
+    global _n
+    if _n and _n%BURST==0: time.sleep(DELAY)
+    _n+=1
     r=subprocess.run(['curl','-sS','-f','-m','40','--retry','2','--retry-delay','10','-A','ManGameCyclingStats/0.1',u],capture_output=True)
     if r.returncode: raise IOError(u+' '+r.stderr.decode())
     return r.stdout
