@@ -65,6 +65,42 @@ def old():
         q['src'].append([t,{'t':'Teams','r':'Riders'}.get(what,'Teams and riders')])
     for q in O.values(): q['r']=[[p,clean(html.unescape(n)),t,v] for p,n,t,v in q['r']]
     json.dump(O,open(OLD,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':')); return O
+FIN='data/ref/official-final.json'
+def final(t,dv):
+    """Den afsluttende rangliste i én division: (hold [[plads,navn,point]], ryttere [[plads,navn,hold,point]]). Kun til visning; tallene bruges ikke i beregninger."""
+    G=[]; now=None; n0=lambda x:re.fullmatch(r'-?\d+',x)
+    for b in blocks(page(t)):
+        hd=next(([c.lower() for c in r] for r in b if any(c.lower() in('team','rider','total','total points') for c in r)),[]); R=[]
+        for r in b:
+            c=[x for x in r if x!='']
+            if len(c)<3 or not n0(c[0]) or any(x in('captain','percentage','real ranking') for x in hd): continue
+            i=next((k for k,x in enumerate(c) if not n0(x) and x!='='),None)
+            if i is None: continue
+            W=c[i:]; w=[x for x in W if re.search(r'[^\W\d_]',x)]; nums=[x for x in W if n0(x)]
+            if not nums: continue
+            if len(w)==1:                                                    # hold: 'Total' efter overskriften, ellers det første hele tal
+                j=hd.index('total') if 'total' in hd and len(hd)==len(r) else None
+                v=r[j] if j is not None and n0(r[j]) else nums[0]; R.append(['t',int(c[0]),w[0],int(v)])
+            else:
+                k=next((q for q in range(1,len(w)) if re.fullmatch('[A-Z]{3}',w[q])),None)
+                if k is None: nm,tm=w[:-1],w[-1]
+                elif k==len(w)-1: nm,tm=w[:k-1],w[k-1]                       # 2013: landet står sidst
+                else: nm,tm=w[:k],w[-1]
+                R.append(['r',int(c[0]),' '.join(nm[1:]+nm[:1]),tm,int(nums[-1])])
+        T=[x[1:] for x in R if x[0]=='t']; Q=[x[1:] for x in R if x[0]=='r']
+        if len(T)>=8:
+            if now is None or now['r']: now={'t':[],'r':[]}; G.append(now)
+            if sum(x[2] for x in T)>sum(x[2] for x in now['t']): now['t']=T
+        elif Q and now is not None and (not now['r'] and Q[0][0]==1 or now['r'] and Q[0][0]==now['r'][-1][0]+1): now['r']+=Q
+    G=[g for g in G if g['r']]
+    return G[1] if dv=='CT' and len(G)>1 and FIXED.get('2013-CT')==t or dv=='CT' and FIXED.get('2014-CT')==t else G[0]
+def finals(S):
+    F=json.load(open(FIN,encoding='utf-8')) if os.path.exists(FIN) else {}
+    for k,(t,f) in S.items():
+        if f!='Final' or k in F or int(k[:4])<2013: continue
+        try: g=final(t,k[5:]); assert len(g['t'])>=10 and len(g['r'])>=50,'for kort'; F[k]={**g,'src':[[t,'Teams and riders']]}; print('slutrangliste',k,len(g['t']),g['t'][0],g['t'][-1],len(g['r']),g['r'][0],g['r'][-1])
+        except Exception as x: print('OBS slutrangliste kan ikke læses',k,t,repr(x)[:120])
+    json.dump(dict(sorted(F.items(),reverse=True)),open(FIN,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':'))
 NAME=re.compile(r'\brank',re.I); NOT=re.compile(r'predict|nation|graph|rider of|region|progress',re.I)
 # de afsluttende ranglister, som titlen ikke giver et årstal til at kende
 FIXED={'2013-PT':32833,'2013-PCT':32831,'2013-CT':32831,'2014-PT':38102,'2014-PCT':38099,'2014-CT':38099,'2015-PT':42451,'2015-PCT':42452,'2015-CT':42453,'2016-PT':47000,'2016-PCT':47001,'2016-CT':46998,'2017-PT':50079,'2017-PCT':50074,'2017-CT':50080,'2018-PT':53452,'2018-PCT':53453,'2018-CT':53455,'2019-PT':56421,'2019-PCT':56419,'2019-CT':56418,'2020-PT':59037,'2020-PCT':59038,'2020-CT':59039,'2021-PT':61449,'2021-PCT':61447,'2021-CT':61448,'2022-PT':64572,'2022-PCT':64567,'2022-CT':64568,'2023-PT':66551,'2023-PCT':66556,'2023-CT':66557,'2024-PT':69823,'2024-PCT':69824,'2024-CT':69825,'2025-PT':72421,'2025-PCT':72420,'2025-CT':72423}
@@ -85,4 +121,4 @@ def new():
 if __name__=='__main__':
     if '--old' in sys.argv or not os.path.exists(OLD):
         for k,v in old().items(): print(k,len(v['t']),v['t'][:1],v['t'][-1:],len(v['r']),v['r'][:1],v['r'][-1:],v['src'])
-    S=new(); print(len(S),'officielle ranglister;',{k:v for k,v in S.items() if k[:4]=='2026'})
+    S=new(); finals(S); print(len(S),'officielle ranglister;',{k:v for k,v in S.items() if k[:4]=='2026'})
