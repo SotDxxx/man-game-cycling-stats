@@ -392,14 +392,14 @@ for R in map(clean,files):
                 T['stage']={'lead':L[0][0],'rows':[[i,r[1],r[2],d-L[0][0]] for i,(d,_,r) in enumerate(L,1)]}
                 public(R,n,'Wrong table','The stage result in the post is a copy of the general classification. The result shown here is worked out from the overall times before and after the stage, so gaps can be off by a few bonus seconds.')
             else: public(R,n,'Wrong table','The stage result in the post is a copy of the general classification. The real stage result is unknown, so no stage points are given.')
-    for n,s in R['stages'].items():           # holdtidskørsel, hvor opslaget kun har en rytterliste: holdets tid er den femte rytters
+    for n,s in R['stages'].items():           # holdtidskørsel, hvor opslaget kun har en rytterliste: holdets tid er den fjerde rytters fra 2025 (ny spilmotor), før det den femtes. Pointene går til de fem først nævnte på holdet
         T=s['tables']
         if R.get('extra') and R.get('oneday'): continue
         if not(s['type']=='TTT' or 'ttt' in sl.split('-') and n=='1') or 'ttt' in T or 'stage' not in T: continue
         s['type']='TTT'; by={}
         for r in T['stage']['rows']: by.setdefault(r[2],[]).append(r[3])
         if len({r[0] for r in T['stage']['rows']})<=len(by): continue                  # rækkerne har allerede holdets placering
-        L=sorted((sorted(g)[min(TTN,len(g))-1],i,t) for i,(t,g) in enumerate(by.items())); low=L[0][0]
+        L=sorted((sorted(g)[min(4 if y>=2025 else TTN,len(g))-1],i,t) for i,(t,g) in enumerate(by.items())); low=L[0][0]
         T['ttt']={'lead':T['stage']['lead']+low,'rows':[[i,t,g-low] for i,(g,_,t) in enumerate(L,1)]}
     S=sorted((int(k),v) for k,v in R['stages'].items() if k.isdigit()); final=R['stages'].get('final')
     if not S and not final: continue
@@ -515,7 +515,6 @@ for R in map(clean,files):
             if s['type']=='TTT':
                 tpos={}
                 for r in (T['ttt']['rows'] if 'ttt' in T else [[r[0],r[2]] for r in src]): tpos.setdefault(tid(r[1]),r[0])
-                if src: order=[(slug(r[1]),tid(r[2])) for r in sorted(src,key=lambda r:r[3])]
                 own=P.ttt(SC['ttt'][ct if one else cs],order,tpos); of=dict(order)
                 for r,q in zip(T.get('ttt',{'rows':[]})['rows'],tb.get('ttt',{'rows':[]})['rows']):
                     L=[v for k,v in own.items() if of[k]==tid(r[1])]
