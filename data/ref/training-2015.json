@@ -1,0 +1,794 @@
+[
+[
+"robert-gesink",
+"Robert Gesink",
+"1t4i",
+"Mountain",
+81,
+82,
+1700000
+],
+[
+"martijn-keizer",
+"Martijn Keizer",
+"Aegon",
+"Mountain",
+79,
+80,
+1200000
+],
+[
+"martijn-keizer",
+"Martijn Keizer",
+"Aegon",
+"Mountain",
+80,
+81,
+1400000
+],
+[
+"lucas-schadlich",
+"Lucas Schädlich",
+"Aegon",
+"Hill",
+63,
+64,
+100000
+],
+[
+"rasmus-guldhammer",
+"Rasmus Guldhammer",
+"Aker",
+"Mountain",
+80,
+81,
+1400000
+],
+[
+"daniel-martin",
+"Daniel Martin",
+"Aker",
+"Mountain",
+81,
+82,
+1700000
+],
+[
+"janier-alexis-acevedo",
+"Janier Alexis Acevedo",
+"Alpina",
+"Mountain",
+71,
+72,
+400000
+],
+[
+"michael-kurth",
+"Michael Kurth",
+"Amex",
+"Cobbles",
+74,
+75,
+500000
+],
+[
+"cyril-gautier",
+"Cyril Gautier",
+"Ayubowan",
+"Hill",
+79,
+80,
+1200000
+],
+[
+"thibaut-pinot",
+"Thibaut Pinot",
+"Ayubowan",
+"Mountain",
+79,
+80,
+1200000
+],
+[
+"romain-vanderbiest",
+"Romain Vanderbiest",
+"Ayubowan",
+"Sprint",
+81,
+82,
+1700000
+],
+[
+"danny-summerhill",
+"Danny Summerhill",
+"Azteca",
+"Cobbles",
+81,
+82,
+1700000
+],
+[
+"justo-tenorio",
+"Justo Tenorio",
+"Bacardi",
+"Mountain",
+83,
+84,
+2300000
+],
+[
+"justo-tenorio",
+"Justo Tenorio",
+"Bacardi",
+"Acceleration",
+64,
+65,
+100000
+],
+[
+"leigh-howard",
+"Leigh Howard",
+"Becherovka",
+"Sprint",
+80,
+81,
+1400000
+],
+[
+"leigh-howard",
+"Leigh Howard",
+"Becherovka",
+"Sprint",
+81,
+82,
+1700000
+],
+[
+"peter-sagan",
+"Peter Sagan",
+"Becherovka",
+"Sprint",
+72,
+73,
+700000
+],
+[
+"peter-velits",
+"Peter Velits",
+"Becherovka",
+"Downhill",
+63,
+64,
+100000
+],
+[
+"rein-taaramae",
+"Rein Taaramäe",
+"Bouygues",
+"Mountain",
+82,
+83,
+2000000
+],
+[
+"pieter-vanspeybrouck",
+"Pieter Vanspeybrouck",
+"Bpost",
+"Sprint",
+66,
+67,
+150000
+],
+[
+"carlos-betancourt",
+"Carlos Betancourt",
+"Buff",
+"TT",
+59,
+60,
+100000
+],
+[
+"mykhaylo-kononenko",
+"Mykhaylo Kononenko",
+"Chernobyl",
+"Mountain",
+74,
+75,
+500000
+],
+[
+"maciej-ulanowski",
+"Maciej Ulanowski",
+"Chernobyl",
+"Hill",
+57,
+58,
+100000
+],
+[
+"taylor-tolleson",
+"Taylor Tolleson",
+"Chiquita",
+"Acceleration",
+74,
+75,
+500000
+],
+[
+"taylor-tolleson",
+"Taylor Tolleson",
+"Chiquita",
+"Cobbles",
+57,
+58,
+100000
+],
+[
+"natnael-berhane",
+"Natnael Berhane",
+"Eritel",
+"Mountain",
+78,
+79,
+1000000
+],
+[
+"natnael-berhane",
+"Natnael Berhane",
+"Eritel",
+"Mountain",
+79,
+80,
+1200000
+],
+[
+"simon-spilak",
+"Simon Spilak",
+"Festina",
+"Hill",
+80,
+81,
+1700000
+],
+[
+"simon-spilak",
+"Simon Spilak",
+"Festina",
+"Hill",
+81,
+82,
+1700000
+],
+[
+"jerome-coppel",
+"Jerome Coppel",
+"Festina",
+"Mountain",
+65,
+66,
+125000
+],
+[
+"tanel-kangert",
+"Tanel Kangert",
+"Gazelle",
+"Hill",
+76,
+77,
+700000
+],
+[
+"adam-blythe",
+"Adam Blythe",
+"Good Energy",
+"Hill",
+65,
+66,
+125000
+],
+[
+"luke-rowe",
+"Luke Rowe",
+"Good Energy",
+"Hill",
+64,
+65,
+100000
+],
+[
+"adam-blythe",
+"Adam Blythe",
+"Good Energy",
+"Cobbles",
+81,
+82,
+1700000
+],
+[
+"jacopo-guarnieri",
+"Jacopo Guarnieri",
+"Good Energy",
+"Mountain",
+57,
+58,
+100000
+],
+[
+"teodoro-costagli",
+"Teodoro Costagli",
+"Good Energy",
+"Flat",
+62,
+63,
+100000
+],
+[
+"danilo-kupfernagel",
+"Danilo Kupfernagel",
+"Karcher",
+"Hill",
+62,
+63,
+100000
+],
+[
+"danilo-kupfernagel",
+"Danilo Kupfernagel",
+"Karcher",
+"Hill",
+63,
+64,
+200000
+],
+[
+"kevin-peeters",
+"Kevin Peeters",
+"Lierse",
+"Hill",
+60,
+61,
+100000
+],
+[
+"kevin-peeters",
+"Kevin Peeters",
+"Lierse",
+"Hill",
+61,
+62,
+200000
+],
+[
+"stijn-joseph",
+"Stijn Joseph",
+"Lierse",
+"Cobbles",
+75,
+76,
+600000
+],
+[
+"jianhua-ji",
+"Jianhua Ji",
+"Meiji",
+"Mountain",
+78,
+79,
+1000000
+],
+[
+"jianhua-ji",
+"Jianhua Ji",
+"Meiji",
+"Mountain",
+79,
+80,
+1200000
+],
+[
+"tommy-zaini",
+"Tommy Zaini",
+"Meiji",
+"Hill",
+79,
+80,
+1200000
+],
+[
+"roman-maksimov",
+"Roman Maksimov",
+"Movistar",
+"Hill",
+53,
+54,
+100000
+],
+[
+"roman-maksimov",
+"Roman Maksimov",
+"Movistar",
+"Hill",
+54,
+55,
+200000
+],
+[
+"vadim-ratiy",
+"Vadim Ratiy",
+"Movistar",
+"Flat",
+65,
+66,
+125000
+],
+[
+"chu-thien-sinelobov",
+"Chu Thien Sinelobov",
+"Novatek",
+"Flat",
+59,
+60,
+100000
+],
+[
+"arman-kharatyan",
+"Arman Kharatyan",
+"Novatek",
+"Flat",
+68,
+69,
+250000
+],
+[
+"sergio-ortega",
+"Sergio Ortega",
+"Nutresa",
+"Downhill",
+58,
+59,
+100000
+],
+[
+"sascha-modolo",
+"Sascha Modolo",
+"Nutresa",
+"Mountain",
+60,
+61,
+100000
+],
+[
+"maurice-schreurs",
+"Maurice Schreurs",
+"Orange",
+"Hill",
+79,
+80,
+1200000
+],
+[
+"maurice-schreurs",
+"Maurice Schreurs",
+"Orange",
+"Hill",
+80,
+81,
+1400000
+],
+[
+"jack-bobridge",
+"Jack Bobridge",
+"Oz",
+"Hill",
+79,
+80,
+1200000
+],
+[
+"tim-dees",
+"Tim Dees",
+"Pendletons",
+"TT",
+76,
+77,
+700000
+],
+[
+"tim-dees",
+"Tim Dees",
+"Pendletons",
+"Mountain",
+74,
+75,
+500000
+],
+[
+"tim-kennaugh",
+"Tim Kennaugh",
+"Pendletons",
+"TT",
+72,
+73,
+450000
+],
+[
+"tim-kennaugh",
+"Tim Kennaugh",
+"Pendletons",
+"Mountain",
+76,
+77,
+700000
+],
+[
+"erik-mohs",
+"Erik Mohs",
+"Pokerstars",
+"Hill",
+62,
+63,
+100000
+],
+[
+"john-degenkolb",
+"John Degenkolb",
+"Pokerstars",
+"Sprint",
+82,
+83,
+2000000
+],
+[
+"tiago-machado",
+"Tiago Machado",
+"Prio",
+"Sprint",
+60,
+61,
+100000
+],
+[
+"tiago-machado",
+"Tiago Machado",
+"Prio",
+"Sprint",
+61,
+62,
+200000
+],
+[
+"oscar-avelino",
+"Óscar Avelino",
+"Prio",
+"Hill",
+63,
+64,
+100000
+],
+[
+"dominique-nerz",
+"Dominique Nerz",
+"Puma Dominik",
+"Mountain",
+78,
+79,
+1000000
+],
+[
+"dominique-nerz",
+"Dominique Nerz",
+"Puma Dominik",
+"Mountain",
+79,
+80,
+1200000
+],
+[
+"chris-froome",
+"Chris Froome",
+"Quickstep",
+"Hill",
+81,
+82,
+1700000
+],
+[
+"ivano-lo-cicero",
+"Ivano Lo Cicero",
+"Quickstep",
+"Hill",
+62,
+63,
+100000
+],
+[
+"ivano-lo-cicero",
+"Ivano Lo Cicero",
+"Quickstep",
+"Hill",
+63,
+64,
+200000
+],
+[
+"benat-intxausti",
+"Beñat Intxausti",
+"RBC",
+"Downhill",
+63,
+64,
+100000
+],
+[
+"benat-intxausti",
+"Beñat Intxausti",
+"RBC",
+"Sprint",
+61,
+62,
+100000
+],
+[
+"riccardo-zoidl",
+"Riccardo Zoidl",
+"Sauber",
+"Mountain",
+73,
+74,
+450000
+],
+[
+"meiyin-wang",
+"Meiyin Wang",
+"Siam Cement",
+"Hill",
+74,
+75,
+500000
+],
+[
+"rafaa-chtioui",
+"Rafaâ Chtioui",
+"Swisscom",
+"Mountain",
+52,
+53,
+100000
+],
+[
+"pieter-jacobs",
+"Pieter Jacobs",
+"Swisscom",
+"Downhill",
+61,
+62,
+100000
+],
+[
+"sebastien-ivars",
+"Sébastien Ivars",
+"Swisscom",
+"Downhill",
+62,
+63,
+100000
+],
+[
+"timofey-kritskiy",
+"Timofey Kritskiy",
+"Tinkoff",
+"TT",
+79,
+80,
+1200000
+],
+[
+"alexander-rybakov",
+"Alexander Rybakov",
+"Tinkoff",
+"Hill",
+75,
+76,
+600000
+],
+[
+"michael-van-stayen",
+"Michael Van Stayen",
+"Venchi",
+"Sprint",
+81,
+82,
+1700000
+],
+[
+"michael-van-stayen",
+"Michael Van Stayen",
+"Venchi",
+"Sprint",
+82,
+83,
+2000000
+],
+[
+"ben-gastauer",
+"Ben Gastauer",
+"Vesuvio",
+"Hill",
+81,
+82,
+1700000
+],
+[
+"ben-swift",
+"Ben Swift",
+"Vesuvio",
+"Mountain",
+58,
+59,
+100000
+],
+[
+"ben-swift",
+"Ben Swift",
+"Vesuvio",
+"Mountain",
+59,
+60,
+200000
+],
+[
+"richie-porte",
+"Richie Porte",
+"Vesuvio",
+"TT",
+76,
+77,
+700000
+],
+[
+"pedro-merino-criado",
+"Pedro Merino Criado",
+"Vesuvio",
+"Mountain",
+57,
+58,
+100000
+],
+[
+"stefan-denifl",
+"Stefan Denifl",
+"VolksWagen",
+"Mountain",
+83,
+84,
+2300000
+],
+[
+"aleksandar-flugel",
+"Aleksandar Flügel",
+"VolksWagen Alexandar",
+"Hill",
+80,
+81,
+1400000
+],
+[
+"dimitri-claeys",
+"Dimitri Claeys",
+"VolksWagen Dmitri",
+"Mountain",
+66,
+67,
+150000
+],
+[
+"stefan-denifl",
+"Stefan Denifl",
+"VolksWagen",
+"Acceleration",
+64,
+65,
+100000
+]
+]

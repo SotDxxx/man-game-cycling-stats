@@ -161,3 +161,5 @@ main section>h2>a:not(.f){text-decoration:underline;text-decoration-color:var(--
 .up{color:light-dark(#1a7f37,#56d364);font-weight:600}.dn{color:light-dark(#c62828,#ff8a80);font-weight:600}
 .rk.one{max-width:820px}.rk .df{width:64px}.rk th.df abbr{text-decoration:none}.pick{display:none;gap:0;margin:0 0 14px}.pick button{flex:1;min-height:44px;border:1px solid var(--line);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}.pick button[aria-pressed=true]{background:#f7cf1d;color:#1d272e;border-color:#f7cf1d}
 @media(max-width:640px){.pick{display:flex}#pair.half>section:last-child{display:none}#pair.half.so>section:first-child{display:none}#pair.half.so>section:last-child{display:block}}
+
+.nw{white-space:nowrap}.sub+.flt{margin-top:18px}

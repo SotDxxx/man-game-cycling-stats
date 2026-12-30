@@ -1,0 +1,533 @@
+[
+[
+"sean-de-bie",
+"Sean De Bie",
+"Aegon - Peroni",
+"Hill",
+83,
+84,
+2300000
+],
+[
+"dylan-groenewegen",
+"Dylan Groenewegen",
+"Aegon - Peroni",
+"Hill",
+66,
+67,
+150000
+],
+[
+"daan-olivier",
+"Daan Olivier",
+"Aegon - Peroni",
+"Mountain",
+80,
+81,
+1400000
+],
+[
+"michal-kwiatkowski",
+"Michal Kwiatkowski",
+"Aker - MOT",
+"Hill",
+79,
+80,
+1200000
+],
+[
+"michal-kwiatkowski",
+"Michal Kwiatkowski",
+"Aker - MOT",
+"Hill",
+80,
+81,
+1400000
+],
+[
+"ryan-eastman",
+"Ryan Eastman",
+"Azteca - NBCSN",
+"Mountain",
+81,
+82,
+1700000
+],
+[
+"vegard-breen",
+"Vegard Breen",
+"Bakkafrost",
+"Mountain",
+61,
+62,
+100000
+],
+[
+"jack-haig",
+"Jack Haig",
+"Bennelong - Mitchelton",
+"Mountain",
+80,
+81,
+1400000
+],
+[
+"pedro-miguel-paulinho",
+"Pedro Miguel Paulinho",
+"Berg Cycles",
+"Hill",
+79,
+80,
+1200000
+],
+[
+"asbjorn-kragh-andersen",
+"Asbjorn Kragh Andersen",
+"Carlsberg - Danske Bank",
+"Sprint",
+80,
+81,
+1400000
+],
+[
+"asbjorn-kragh-andersen",
+"Asbjorn Kragh Andersen",
+"Carlsberg - Danske Bank",
+"Mountain",
+52,
+53,
+100000
+],
+[
+"sondre-holst-enger",
+"Sondre Holst Enger",
+"cycleYorkshire",
+"Mountain",
+62,
+63,
+100000
+],
+[
+"louis-meintjes",
+"Louis Meintjes",
+"cycleYorkshire",
+"Hill",
+77,
+78,
+850000
+],
+[
+"simon-yates",
+"Simon Yates",
+"Desigual",
+"Sprint",
+75,
+76,
+700000
+],
+[
+"simon-yates",
+"Simon Yates",
+"Desigual",
+"Sprint",
+76,
+77,
+700000
+],
+[
+"floris-gerts",
+"Floris Gerts",
+"eBuddy",
+"Cobbles",
+78,
+79,
+1000000
+],
+[
+"floris-gerts",
+"Floris Gerts",
+"eBuddy",
+"Cobbles",
+79,
+80,
+1200000
+],
+[
+"gregory-hugentobler",
+"Gregory Hugentobler",
+"Eddie Stobart",
+"Hill",
+77,
+78,
+850000
+],
+[
+"tim-wellens",
+"Tim Wellens",
+"Fablok - Chocolate Jacques",
+"Mountain",
+81,
+82,
+1700000
+],
+[
+"salem-kemboi",
+"Salem Kemboi",
+"Farfetch Pro Cycling",
+"Sprint",
+79,
+80,
+1200000
+],
+[
+"bryan-coquard",
+"Bryan Coquard",
+"Festina - OAKA",
+"Mountain",
+58,
+59,
+100000
+],
+[
+"pierre-henri-lecuisinier",
+"Pierre-Henri Lecuisinier",
+"Festina - OAKA Pierre-Henri",
+"Mountain",
+83,
+84,
+2300000
+],
+[
+"pierre-henri-lecuisinier",
+"Pierre-Henri Lecuisinier",
+"Festina - OAKA Pierre-Henri",
+"Mountain",
+84,
+85,
+2700000
+],
+[
+"davide-formolo",
+"Davide Formolo",
+"Gazelle",
+"Hill",
+77,
+78,
+850000
+],
+[
+"davide-formolo",
+"Davide Formolo",
+"Gazelle",
+"Hill",
+78,
+79,
+1000000
+],
+[
+"mike-teunissen",
+"Mike Teunissen",
+"Gazelle",
+"Hill",
+66,
+67,
+150000
+],
+[
+"sam-bennett",
+"Sam Bennett",
+"Glanbia Foods Cycling Project",
+"Hill",
+63,
+64,
+100000
+],
+[
+"sam-bennett",
+"Sam Bennett",
+"Glanbia Foods Cycling Project",
+"Prologue",
+57,
+58,
+100000
+],
+[
+"lawson-craddock",
+"Lawson Craddock",
+"Glanbia Foods Cycling Project",
+"Mountain",
+72,
+73,
+600000
+],
+[
+"sean-downey",
+"Sean Downey",
+"Glanbia Foods Cycling Project",
+"Resistance",
+73,
+74,
+450000
+],
+[
+"lukasz-wisniowski",
+"Lukasz Wisniowski",
+"Grieg-Maersk",
+"Cobbles",
+81,
+82,
+1700000
+],
+[
+"lukasz-wisniowski",
+"Lukasz Wisniowski",
+"Grieg-Maersk",
+"Cobbles",
+82,
+83,
+2000000
+],
+[
+"sam-harrison",
+"Sam Harrison",
+"ISA - Hexacta",
+"Mountain",
+61,
+62,
+100000
+],
+[
+"taylor-phinney",
+"Taylor Phinney",
+"Isostar - Specialized",
+"Mountain",
+83,
+84,
+2300000
+],
+[
+"taylor-phinney",
+"Taylor Phinney",
+"Isostar - Specialized",
+"Mountain",
+84,
+85,
+2700000
+],
+[
+"manuel-senni",
+"Manuel Senni",
+"Lierse SK - Pizza Ullo PCTeam",
+"Sprint",
+65,
+66,
+125000
+],
+[
+"emanuel-buchmann",
+"Emanuel Buchmann",
+"Mapei",
+"Hill",
+80,
+81,
+1400000
+],
+[
+"luke-keough",
+"Luke Keough",
+"McCormick Pro Cycling",
+"Mountain",
+59,
+60,
+100000
+],
+[
+"ignacio-jesus-prado",
+"Ignacio Jesus Prado",
+"Moser - Sygic",
+"Mountain",
+76,
+77,
+700000
+],
+[
+"marcos-altur",
+"Marcos Altur",
+"Podium Ambition",
+"Cobbles",
+81,
+82,
+1700000
+],
+[
+"ryan-mullen",
+"Ryan Mullen",
+"Polar",
+"TT",
+78,
+79,
+1000000
+],
+[
+"tomohiro-kinoshita",
+"Tomohiro Kinoshita",
+"Rakuten Pro Cycling",
+"Hill",
+82,
+83,
+2000000
+],
+[
+"merhawi-kudus",
+"Merhawi Kudus",
+"Repsol - Netflix",
+"Sprint",
+62,
+63,
+100000
+],
+[
+"merhawi-kudus",
+"Merhawi Kudus",
+"Repsol - Netflix",
+"Hill",
+76,
+77,
+850000
+],
+[
+"marlen-zmorka",
+"Marlen Zmorka",
+"Repsol - Netflix",
+"Mountain",
+59,
+60,
+100000
+],
+[
+"marlen-zmorka",
+"Marlen Zmorka",
+"Repsol - Netflix",
+"Mountain",
+60,
+61,
+200000
+],
+[
+"suranga-ranaweera",
+"Suranga Ranaweera",
+"Sauber Petronas Racing",
+"Mountain",
+78,
+79,
+1000000
+],
+[
+"suranga-ranaweera",
+"Suranga Ranaweera",
+"Sauber Petronas Racing",
+"Mountain",
+79,
+80,
+1200000
+],
+[
+"eduard-alexander-beltran",
+"Eduard Alexander Beltran",
+"Swisslion Cycling Team",
+"Sprint",
+65,
+66,
+125000
+],
+[
+"sebastian-henao",
+"Sebastian Henao",
+"Team Europcar",
+"TT",
+64,
+66,
+350000
+],
+[
+"silvio-herklotz",
+"Silvio Herklotz",
+"Team Puma - SAP",
+"Hill",
+77,
+78,
+1400000
+],
+[
+"silvio-herklotz",
+"Silvio Herklotz",
+"Team Puma - SAP",
+"Hill",
+78,
+79,
+1400000
+],
+[
+"artem-samolenkov",
+"Artem Samolenkov",
+"Team Tinkoff - La Datcha",
+"Sprint",
+80,
+81,
+1400000
+],
+[
+"lukas-spengler",
+"Lukas Spengler",
+"Team UBS",
+"Cobbles",
+82,
+83,
+2000000
+],
+[
+"lukas-spengler",
+"Lukas Spengler",
+"Team UBS",
+"Hill",
+64,
+65,
+100000
+],
+[
+"magnus-cort-nielsen",
+"Magnus Cort Nielsen",
+"Tryg - Ritter Sport",
+"Mountain",
+77,
+78,
+850000
+],
+[
+"matti-manninen",
+"Matti Manninen",
+"Valio - Viking Genetics",
+"Sprint",
+80,
+81,
+1400000
+],
+[
+"marcus-faglum-karlsson",
+"Marcus Faglum Karlsson",
+"Volvo acc. by Spotify",
+"Mountain",
+78,
+79,
+1000000
+],
+[
+"george-bennett",
+"George Bennett",
+"Xero Racing",
+"Mountain",
+80,
+81,
+1400000
+]
+]

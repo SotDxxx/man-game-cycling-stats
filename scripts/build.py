@@ -443,6 +443,15 @@ for R in map(clean,files):
             if t!=s['type']: TYPED.append([y,R['name'],n,s['type'],t,KM.get(n),s['tables'].get('stage',{}).get('lead')])
             s['type']=t
     SC=None if X else P.scale(y); cs,cd,ct=P.columns(sl,level); nopay={t for t,d in allt.items() if d is None}
+    if SC and y>=2026 and not one and any(q['type'] not in('ITT','TTT') for _,q in S):      # fra 2026: færre end 6 ryttere til start i et etapeløb giver ingen point (gælder ikke løb med kun TT/TTT)
+        few=C.defaultdict(set); nm={}
+        for _,q in S:
+            for z in('stage','gc'):
+                for r in q['tables'].get(z,{}).get('rows',[]):
+                    if len(r)==4 and r[2]: few[tid(r[2])].add(slug(r[1])); nm[tid(r[2])]=r[2]
+        if max((len(q['tables'].get('stage',{}).get('rows',[])) for _,q in S),default=0)>=100:
+            for t,z in few.items():
+                if len(z)<6 and t in allt and t not in nopay: nopay.add(t); PUBLIC.append([rid,y,None,S[0][1]['tid'],'Too few riders',f'{nm[t]} started with {len(z)} riders. From 2026 a team needs at least 6 riders at the start of a stage race to get MG Points, so the team and its riders get none here.'])
     def entry(k,t): return teams[t]['races'].setdefault(rid,{}).setdefault(k,[None,0,0,0,0,0,0])
     def give(k,t,parts):
         v=sum(parts.values())
@@ -510,7 +519,7 @@ for R in map(clean,files):
                 own=P.ttt(SC['ttt'][ct if one else cs],order,tpos); of=dict(order)
                 for r,q in zip(T.get('ttt',{'rows':[]})['rows'],tb.get('ttt',{'rows':[]})['rows']):
                     L=[v for k,v in own.items() if of[k]==tid(r[1])]
-                    if L: q+=[L[0],len(L)]
+                    if L and tid(r[1]) not in nopay: q+=[L[0],len(L)]
             else: own={slug(r[1]):P.at(SC['day'][cd] if one else SC['stage'][cs],r[0]) for r in src}
             for r in tb.get('stage',{'rows':[]})['rows']:
                 k=list(ri)[r[1]]; t=list(ti)[r[2]]
@@ -564,7 +573,7 @@ for R in map(clean,files):
             got=P.ttt(SC['teams'][cs],order,tpos)
             for r,q in zip(fin['teams']['rows'],stages[-1]['t'].get('teams',{'rows':[]})['rows']):
                 L=[v for k,v in got.items() if tm[k]==tid(r[1])]
-                if L: q+=[L[0],len(L)]
+                if L and tid(r[1]) not in nopay: q+=[L[0],len(L)]
             for k,v in got.items(): riders[k]['res'].append([rid,'teams',when[id(last)],tpos[tm[k]],None,None,tm[k],None,give(k,tm[k],{6:v})])
     def who(r): return [slug(r[1]),riders[slug(r[1])]['name'],r[2],iso(slug(r[1]))]
     def head(k): return who(fin[k]['rows'][0]) if fin.get(k,{}).get('rows') and fin[k]['rows'][0][0]<2 else None      # listen kan begynde ved nr. 11, når top 10 kun var et billede
@@ -626,6 +635,16 @@ for y,f in REF.items():
             if os.environ.get('MGCS_DEBUG'): print(y,g,'=',i,n)
         SQ[own[g]].update(L)
 if os.environ.get('MGCS_DEBUG'): print('trup uden hold',len(NOSQ),NOSQ.most_common(25))
+# Træning (se scripts/training.py): [sæson, rytter, navn, land, evne (nr. i STAT), før, efter, pris, hold, hold-id, 1 = rytteren har en side]
+SNO={n:i for i,n in enumerate(['Flat','Mountain','MidMountain','Hill','TT','Stamina','Resistance','Recovery','Cobbles','Sprint','Acceleration','Fighter','Downhill','Prologue'])}; TRAIN=[]; TRR=C.defaultdict(list); TRT=C.defaultdict(list)
+for p in sorted(glob.glob('data/ref/training-*.json'),reverse=True):
+    y=int(p[-9:-5])
+    for k,n,tm,st,a,b,c in json.load(open(p,encoding='utf-8')):
+        k=MERGE.get(k,k); t=riders[k]['teams'].get(str(y)) if k in riders else None
+        i=t[1] if t else next((i for i,q in SQ.items() if k in q and teams[i]['season']==y),None)
+        x=[y,k,riders[k]['name'] if k in riders else n,iso(k),SNO[st],a,b,c,teams[i]['name'] if i in teams else tm,i if i in teams else None,int(k in riders)]
+        TRAIN.append(x); TRR[k].append(x); TRT[x[9]].append(x)
+import training as TRN; dump('training.json',{'t':{**TRN.THREADS,**(json.load(open('data/ref/training-threads.json')) if os.path.exists('data/ref/training-threads.json') else {})},'d':TRAIN}); print('træning:',len(TRAIN),'uden side',sum(not x[10] for x in TRAIN),'uden hold',[x[:3]+[x[8]] for x in TRAIN if not x[9]][:8])
 RB=C.defaultdict(dict); TB=C.defaultdict(dict); order={r['id']:(r['season'],r.get('extra',0),r['from'] or '',(r['log'][-1][-1] or 0) if r['log'] else 0) for r in races}      # kalenderorden
 for k,r in riders.items():
     r['res']=list({(x[0],x[1]):x for x in reversed(r['res'])}.values())[::-1]     # to ryttere med samme navn i samme løb: kun én løbsdag
@@ -635,6 +654,7 @@ for k,r in riders.items():
     if k in EXTRA:
         r['nat']=iso(k); r['born']=r.get('born') or EXTRA[k].get('born'); r['name']=EXTRA[k].get('name',r['name'])
     r['st']={y:STAT[y][k] for y in sorted(STAT,reverse=True) if k in STAT[y]}
+    if k in TRR: r['tr']=[[x[0],*x[4:10]] for x in TRR[k]]
     RB[hsh(k,nb)][k]=r
 # Officielle ranglister: links for alle sæsoner, og selve listerne for dem, der ikke kan beregnes
 OF={'src':{k:v for k,v in json.load(open('data/ref/official.json',encoding='utf-8')).items()},'old':{}}; MISS=C.Counter()
@@ -739,6 +759,8 @@ for k,t in teams.items():
     t['oq']={x[0]:q for x in t['riders'] if (q:=other(riders[x[0]]).get(t['season']))}
     t['dq']={x[0]:q for x in t['riders'] if (q:=quits(riders[x[0]]).get(t['season']))}      # løb, rytteren ikke gennemførte
     t['sq']=[[q,riders[q]['name'] if q in riders else n,0,0,0,0,iso(q),0,0,*([] if q in riders else [1])] for q,n in sorted(SQ[k].items(),key=lambda z:z[1]) if q not in u]; t['lo']=sorted(OUTL.get(k,[]),key=lambda z:(-(STAT.get(y,{}).get(z[0],[0]*15)[14] or 0),z[1])); t['ln']={q:LOANS[y][q][0] for q in [*u,*(z[0] for z in t['sq'])] if q in LOANS[y]}; t['st']={q:STAT[y][q] for q in [*u,*(z[0] for z in t['sq']+t['lo'])] if q in STAT.get(y,{})}; TB[hsh(k,nt)][k]=t
+for k,L in TRT.items():
+    if k in teams: teams[k]['tr']=[[*x[1:8],x[10]] for x in sorted(L,key=lambda x:-x[7])]
 for b in range(nt): dump(f'teams/{b}.json',TB[b])
 def stat(r):
     by=C.defaultdict(lambda:[0,0,0,0])
@@ -788,7 +810,7 @@ def status(k):
     if not x[2] or slug(x[2])=='free-agent':
         b=D.date.fromisoformat(x[4]) if x[4] else today; return ['Retired' if today.year-b.year-((today.month,today.day)<(b.month,b.day))>=37 else 'No Contract',None]
     t=tkey(x[2]); n=REF[NY]['t'][t]['name'] if t else x[2]; i=f'{slug(n)}-{NY}'; return [n,i if i in teams else None]
-RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div'),*([LOANS[y][k][0]] if k in LOANS[y] else [])] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),1 if all(x[0] in EXID for x in r['res']) and r['res'] else 0,*([int(r['born'][:4]) if r.get('born') else None] if r.get('born') or quits(r) or other(r) else []),*([quits(r)] if quits(r) or other(r) else []),*([other(r)] if other(r) else [])] for k,r in riders.items()],key=lambda x:x[1])
+RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div'),*([LOANS[y][k][0]] if k in LOANS[y] else [])] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),1 if all(x[0] in EXID for x in r['res']) and r['res'] else 0,int(r['born'][:4]) if r.get('born') else None,quits(r) or 0,other(r) or 0,{y:w for y in r['teams'] if (w:=(STAT.get(int(y),{}).get(k) or [None]*19)[18])} or 0] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
 # Ranglister pr. måned og kategori: point (uden wildcard) og sejre, lagt sammen pr. rytter og hold. Måned 0: løbet har ingen dato i kalenderen.
 RI={r['id']:r for r in races}; mon=lambda i,d:int(d[5:7]) if RI[i]['cal'] and d else 0; iswin=lambda q:q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int))

@@ -26,6 +26,7 @@ jobs:
         run: |
           pip install -q openpyxl xlrd pillow
           python scripts/sources.py ${SEASON:+--season "$SEASON"}
+          python scripts/training.py || true
       - name: Hent nye resultater
         if: github.event_name != 'push'
         env: {BACKFILL: '${{ inputs.backfill || 0 }}'}

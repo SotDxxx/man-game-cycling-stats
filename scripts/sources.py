@@ -77,9 +77,9 @@ def riders(y,b):
         num=lambda v:int(v) if isinstance(v,(int,float)) and v>0 else None
         out.append([int(g('CyclistID')),nm,r[tm],g('Country'),dob,num(g('Height')),num(g('Weight'))])
     return out
-STATS=['Flat','Mountain','MidMountain','Hill','TT','Stamina','Resistance','Recovery','Cobbles','Sprint','Acceleration','Fighter','Downhill','Prologue','OVL','Age','XP Level','XP Points']      # FL MO MM HI TT ST RS RC CB SP AC FI DH PR OVL Age XPL XPP
+STATS=['Flat','Mountain','MidMountain','Hill','TT','Stamina','Resistance','Recovery','Cobbles','Sprint','Acceleration','Fighter','Downhill','Prologue','OVL','Age','XP Level','XP Points','Wage']      # FL MO MM HI TT ST RS RC CB SP AC FI DH PR OVL Age XPL XPP løn
 def stats(y,b):
-    """{rytter: [de 14 evner, OVL, alder, XP-niveau, XP-point]}; None, hvor sæsonens database ikke har tallet."""
+    """{rytter: [de 14 evner, OVL, alder, XP-niveau, XP-point, løn]}; None, hvor sæsonens database ikke har tallet."""
     X=sheets(b); R=X.get('DYN_cyclist') or max(X.values(),key=len); i=next(i for i,r in enumerate(R[:6]) if r and 'Last name' in r and 'First name' in r); c={}
     for j,n in enumerate(R[i]):
         if n is not None: c.setdefault(str(n).strip(),j)
@@ -90,7 +90,7 @@ def stats(y,b):
         if not nm: continue
         v=[g(n) if isinstance(g(n),(int,float)) else None for n in STATS]
         if not any(v[:14]): continue
-        v=[None if x is None or i<16 and x<=0 else round(x,1) if i==14 else int(x) for i,x in enumerate(v)]; k=slug(nm)
+        v=[None if x is None or (i<16 or i==18) and x<=0 else round(x,1) if i==14 else int(x) for i,x in enumerate(v)]; k=slug(nm)
         if k not in out or not(g(f'{y} Team') or g('Team')) in(None,'Free Agent'): out[k]=v
     return out
 def loans(y,b):
