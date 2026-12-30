@@ -48,6 +48,7 @@ def unmangle(s):
         if re.fullmatch(r"[\w .'-]+",t:=s.encode('gbk').decode('cp1252')): return t
     except UnicodeError: pass
     return s
+NA=re.compile(r'\+?\s*#?n[/.]?a\.?',re.I)      # 'n/a': rækkefølgen gælder, men tallet kendes ikke
 SKIP=re.compile(r'favou?rite|breakdown|^\W*$',re.I)
 def blocks(body):
     """Alle tabeller med overskriften lige over. En tabel, der aldrig blev lukket i opslaget, deles ved den næste overskrift."""
@@ -195,7 +196,7 @@ def read(page,final=False):
             rest.append(raw)
             if len(raw)>=40: warn.append(f'ukendt tabel: {label[:50]!r}')
             continue
-        if kind in('points','kom') and sum(bool(r) and r[-1].isdigit() for r in raw)<.6*len(raw): continue      # sprint for sprint midt i teksten
+        if kind in('points','kom') and sum(bool(r) and (r[-1].isdigit() or bool(NA.fullmatch(r[-1]))) for r in raw)<.6*len(raw): continue      # sprint for sprint midt i teksten
         said=set(); otl=[]; every=warn; warn=[]
         def note(key,m):
             if key not in said: said.add(key); warn.append(f'{kind}: {m}')
@@ -218,6 +219,7 @@ def read(page,final=False):
             if len(c)!=n+1 or not c[0].isdigit(): warn.append(f'{kind}: række {i} sprunget over: {c}'); continue
             pos=int(c[0]); q=re.search(r'\s*\((\d+)\)+ ?\w?$',c[-1]); v=c[-1][:q.start()] if q else c[-1]
             if q: pos=int(q[1]); paren+=1
+            if NA.fullmatch(v): v='0' if kind in('points','kom') else '?'
             if kind in('points','kom'):
                 if not v.isdigit(): warn.append(f'{kind}: ulæseligt pointtal {v!r}'); continue
                 val=int(v)

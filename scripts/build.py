@@ -222,7 +222,7 @@ TEAMNAMES={k:t['name'] for y in sorted(REF,reverse=True) for k,t in REF[y]['t'].
 SAME={}
 def tie(T,r,rows,part='pos'):
     """Point- og bjergtrøjen: ryttere med lige mange point deler placeringernes point (regel fra 2011, forummets tråd 11494)."""
-    L=[q[0] for q in rows if q[3]==r[3]]
+    L=[q[0] for q in rows if q[3]==r[3]] if r[3] else []      # 0 = pointtallet er ikke oplyst ('n/a'): rækkefølgen i opslaget gælder
     return P.at(T,r[0],part) if len(L)<2 else math.ceil(sum(P.at(T,p,part) for p in L)/len(L))
 NOTEAM=re.compile(r'\?|\d+|\+.*|free agents?|s\.t\.|',re.I)
 def clean(R):
