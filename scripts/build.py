@@ -111,8 +111,14 @@ def rebuild():
         d=F.get((q['season'],q['name']))
         if not d: d=F[q['season'],q['name']]={'name':q['name'],'season':q['season'],'cat':q['cat'],'oneday':q['oneday'],'stages':{}}; files.append(d)
         s=d['stages'].setdefault(str(q['stage'] or 1),{'tid':int(t),'posted':q['posted'],'type':None,'tables':{}}); T=s['tables']
+        if s['tid']!=int(t): continue                                      # et andet opslag har nu resultatet
+        fixed=T and zlib.crc32(json.dumps(T,ensure_ascii=False,sort_keys=True).encode())!=q.get('base',0); own=set()
+        if fixed:                                                          # opslaget er rettet på forummet, siden dette blev aflæst: det rettede går forud, hvor det er mindst lige så langt
+            own={k for k,x in T.items() if x['rows'] and x['rows'][0][0]==1 and len(x['rows'])>=len(q['tables'].get(k,{'rows':[]})['rows'])}
+            if own&{'stage','ttt'} or q['src']!='text' and 'gc' in own and not {'stage','ttt'}&set(q['tables']): continue
         if q.get('type'): s['type']=q['type']
         for k,x in q['tables'].items():
+            if k in own: continue
             x=copy.deepcopy(x)
             if q['src'] in('pic','late'): T[k]=x; continue      # aflæst af et billede eller et senere indlæg: listen er hel, som den står der
             if k in T and T[k]['rows'][0][0]>1: T[k]['rows']=[w for w in x['rows'] if w[0]<T[k]['rows'][0][0]]+T[k]['rows']      # top 10 var kun et billede
@@ -451,7 +457,7 @@ for R in map(clean,files):
         elif s.get('crew') and SC: st['note']='The post only has the team result. MG Points go to the five best placed riders of each team in the general classification.'
         if s.get('back'): st['note']=s['back']
         if s.get('wl'): st['note']='Only the winner is known. The name is from a season win list, as the result has not been found on the forum.'
-        if nt:=PATCH.get(str(s['tid']),{}).get('note'): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Wrong table',nt])
+        if (nt:=PATCH.get(str(s['tid']),{}).get('note')) and len(s['tables'].get('stage',{'rows':[]})['rows'])==len(PATCH[str(s['tid'])]['top']): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Wrong table',nt])
         for z in('nations','shared'):
             if z in s: st[z]=[[*r[:3],FLAG['ioc'].get(r[1]) or LANDS.get(r[1].lower())] for r in s[z]] if z=='nations' else s[z]
         if out: st['dnf']=[list(rx(*alive[lastseen[k]][k])) for k in out]
@@ -805,6 +811,7 @@ dump('avenir.json',AV)
 dump('medals.json',{c:sorted(v,key=lambda x:(-x[0],x[1],x[2])) for c,v in MED.items()})
 dump('champs.json',[{k:v for k,v in r.items() if k in('id','key','line','name','season','cat','nat','oneday','done','extra','gc','points','kom','youth','teams','wild','from','to','of','posted','pod') and v is not None} for r in extra])
 dump('notes.json',PUBLIC)
+RID={r['id'] for r in races}; dump('changes.json',[x for x in (json.load(open('data/changes.json',encoding='utf-8')) if os.path.exists('data/changes.json') else []) if x[2] in RID][:300])
 dump('official.json',OF)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])

@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill: {description: 'Antal ældre tråde der skal hentes (0 = kun nye)', default: '0'}
+      recheck: {description: 'Læs opslag igen nu: tråd-numre med komma imellem, eller en sæson, f.eks. 2017 (tom = automatisk)', default: ''}
       season: {description: 'Hent grunddata og profiler for en sæson, f.eks. 2025 (tom = automatisk)', default: ''}
 permissions: {contents: write, pages: write, id-token: write}
 concurrency: {group: site, cancel-in-progress: false}
@@ -29,6 +30,15 @@ jobs:
         if: github.event_name != 'push'
         env: {BACKFILL: '${{ inputs.backfill || 0 }}'}
         run: python scripts/update.py --backfill "$BACKFILL"
+      - name: Læs gamle opslag igen, så rettelser på forummet kommer med
+        if: github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 75
+        env: {RECHECK: '${{ inputs.recheck }}'}
+        run: |
+          if [[ "$RECHECK" =~ ^20[0-9][0-9]$ ]]; then python scripts/recheck.py --season "$RECHECK"
+          elif [[ -n "$RECHECK" ]]; then python scripts/recheck.py --tids "$RECHECK"
+          else python scripts/recheck.py; fi
       - name: Hent nye mesterskaber og Tour de l'Avenir
         if: github.event_name != 'push'
         continue-on-error: true
