@@ -225,6 +225,36 @@ def tie(T,r,rows,part='pos'):
     L=[q[0] for q in rows if q[3]==r[3]] if r[3] else []      # 0 = pointtallet er ikke oplyst ('n/a'): rækkefølgen i opslaget gælder
     if len(L)<2: return P.at(T,r[0],part)
     x=sum(P.at(T,p,part) for p in L); return max(1,x//len(L)) if x else 0      # rundes ned, dog mindst 1, når der er point at dele (reglen 'Ranking Points Calculation' fra 2013)
+TIED=[]
+def teamtie(S,ends,tid,rid):
+    """Hold med samme tid i det endelige holdklassement: summen af placeringerne for holdets tre bedste på hver etape afgør det, laveste sum først.
+    Reglen er udledt af de officielle ranglister 2025-2026 (alle 14 tilfælde passer). Mangler en etape helt eller delvist, gælder rækkefølgen i opslaget."""
+    X=[]
+    for q in S:
+        T=q['tables']; c=C.defaultdict(list)
+        if 'stage' in T:
+            for r in T['stage']['rows']: c[tid(r[2])].append(r[0])
+            n=len(T['stage']['rows'])
+        elif 'ttt' in T:
+            for r in T['ttt']['rows']: c[tid(r[1])]=[r[0]]*3
+            n=None
+        else: return
+        if q.get('part') or q.get('wl') or any(not isinstance(v,int) for L in c.values() for v in L): return
+        X.append((n,{t:sorted(L)[:3] for t,L in c.items()}))
+    big=max((n for n,_ in X if n),default=0)
+    if any(n is not None and n<.6*big for n,_ in X) or big<60: return
+    for q in ends:
+        R=q['tables'].get('teams',{}).get('rows',[]); G=C.defaultdict(list)
+        for i,r in enumerate(R):
+            if r[2] is not None: G[r[2]].append(i)
+        for I in G.values():
+            if len(I)<2: continue
+            v=lambda i:sum(sum(c.get(tid(R[i][1]),[])) if len(c.get(tid(R[i][1]),[]))==3 else 10**6 for _,c in X)
+            N=sorted(I,key=v)
+            if N!=I:
+                P_=[R[i][0] for i in I]; new=[[p,*R[i][1:]] for p,i in zip(sorted(P_),N)]
+                TIED.append((rid,P_[0],len(I)))
+                for i,r in zip(I,new): R[i]=r
 NOTEAM=re.compile(r'\?|\d+|\+.*|free agents?|s\.t\.|',re.I)
 def clean(R):
     """Ret holdnavne pr. rytter, og fjern tabeller som tydeligvis hører til et andet løb."""
@@ -424,6 +454,7 @@ for R in map(clean,files):
         else: riders[k]['pts'][str(y)]+=v; teams[t]['pts']+=v
         return v
     T_=lambda s:s['tables']
+    if SC and done and not one: teamtie([q for _,q in S],[q for q in (final,last) if q],tid,rid)
     here=[]; stages=[]                     # here: ryttere til start pr. etape
     for n,s in S:
         T=s['tables']; src=T.get('stage') or T.get('gc') or {'rows':[]}
@@ -875,6 +906,6 @@ for f in('app.js','style.css'): h=re.sub(re.escape(f)+r'(\?v=\w+)?"',f'{f}?v={zl
 dump('version.json',{'b':BUILT,'a':''.join(re.findall(r'(?:style\.css|app\.js)\?v=(\w+)',h))})      # åbne sider spørger her, om der er kommet nyt
 open('site/index.html','w',encoding='utf-8').write(h)
 for n in notes: print('OBS',n)
-print(len(races),'løb',len(riders),'ryttere',len(teams),'hold;',sum(k not in INFO for k in riders),'ryttere uden oplysninger')
+print('hold med samme tid omrokeret:',len({t[0] for t in TIED if t[1]<=10}),'løb'); print(len(races),'løb',len(riders),'ryttere',len(teams),'hold;',sum(k not in INFO for k in riders),'ryttere uden oplysninger')
 
 for y,v in DUMP.items(): json.dump(v,open(f'/tmp/dump-{y}.json','w'))
