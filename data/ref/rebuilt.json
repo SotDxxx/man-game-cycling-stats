@@ -51278,5 +51278,41 @@ null
 }
 },
 "base": 3222226510
+},
+"72270": {
+"season": 2025,
+"name": "Ras Tailteann",
+"stage": 3,
+"cat": "PT/PTHC",
+"oneday": false,
+"posted": "2026-03-26",
+"src": "late",
+"base": 4247906402,
+"tables": {
+"teams": {
+"rows": [
+[
+1,
+"ELCO - ABEA",
+null
+],
+[
+2,
+"Assa Abloy",
+null
+],
+[
+3,
+"Spark Team NZ",
+null
+],
+[
+4,
+"cycleYorkshire",
+null
+]
+]
+}
+}
 }
 }
