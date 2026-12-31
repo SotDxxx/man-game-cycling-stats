@@ -209,6 +209,7 @@ def read(page,final=False):
             if c and re.fullmatch(r'\d+\.',c[0]): c[0]=c[0][:-1]
             if kind in('points','kom') and len(c)==3 and c[0].isdigit() and c[2].isdigit(): c=[c[0],c[1],'',c[2]]
             while len(c)>n and not c[-1]: c.pop()
+            if team and len(c)>n+1 and re.fullmatch(r'\d+ ?\(\d+(?: ?\+ ?\d+)+\)',c[-1]): c.pop()          # placeringssum ved tidslighed står efter tiden
             if c[-2:]==['s.','t.']: c[-2:]=['s.t.']
             if c and re.fullmatch(r'OOT|OTL|DNF|DNS|DS?Q|HD',c[0],re.I): otl.append(c[1:n]); continue
             if len(c)==n and c[0].isdigit() and (g:=re.fullmatch(r"(.+?)\s*(\+ ?[\dh']+(?: \(\d+\))?|s\.t\.)",c[-1])): c[-1:]=[g[1],g[2]]   # hold og tid skrevet sammen

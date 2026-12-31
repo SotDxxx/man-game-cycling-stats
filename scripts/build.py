@@ -404,6 +404,7 @@ for R in map(clean,files):
     for n,s in R['stages'].items():           # holdtidskørsel, hvor opslaget kun har en rytterliste: holdets tid er den fjerde rytters fra 2025 (ny spilmotor), før det den femtes. Pointene går til de fem først nævnte på holdet
         T=s['tables']
         if R.get('extra') and R.get('oneday'): continue
+        if {'ttt','stage'}<=set(T) and T['ttt'].get('lead') and T['stage'].get('lead') and len(T['stage']['rows'])>=60 and T['stage']['lead']-T['ttt']['lead']>60: del T['ttt']      # holdlisten er en mellemtid, ikke resultatet
         if not(s['type']=='TTT' or 'ttt' in sl.split('-') and n=='1') or 'ttt' in T or 'stage' not in T: continue
         s['type']='TTT'; by={}
         for r in T['stage']['rows']: by.setdefault(r[2],[]).append(r[3])
