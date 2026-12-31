@@ -102,7 +102,7 @@ def audit(R):
     AFT={'gc':'general','points':'points','kom':'mountains','youth':'youth','teams':'team'}; end='final' in R['stages']      # stillinger, der mangler undervejs: først fra den dag, klassementet er begyndt
     for n,T in S if end else S[:-1]:
         if not {'stage','ttt'}&set(T): continue
-        L=[k for k in AFT if k not in T and (k=='gc' or any(k in q for m,q in S if m<n)) and any(k in q for m,q in S if m>n or end) and not(end and n==S[-1][0])]
+        L=[k for k in AFT if k not in T and (k=='gc' and n>S[0][0] or any(k in q for m,q in S if m<n)) and any(k in q for m,q in S if m>n or end) and not(end and n==S[-1][0])]
         if L: public(R,n,'Missing table',f"The {' and '.join([', '.join(AFT[k] for k in L[:-1]),AFT[L[-1]]] if len(L)>1 else [AFT[L[0]]])} classification{'s' if len(L)>1 else ''} after this stage {'are' if len(L)>1 else 'is'} not in the post, or cannot be read.")
     n,T=S[-1]
     if 'final' not in R['stages'] and 'gc' in T:
