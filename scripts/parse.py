@@ -107,7 +107,7 @@ def parse(page,final=False):
 def second(tables,B):
     """Tabeller efter etapens resultat, som ingen brugbar overskrift havde: hvad de er, kan ses på indholdet"""
     st=tables.get('stage') or {}; crew={slug(r[1]):r[2] for k in('stage','gc') for r in tables.get(k,{'rows':[]})['rows']}; squads={slug(t) for t in crew.values() if t}
-    if len(crew)<20: return
+    if len(crew)<10: return
     sig=lambda R:tuple(slug(str(r[1])) for r in R[:4])
     used={(sig(t['rows']),len(t['rows'][0])>3 and str(t['rows'][0][-1])) for t in tables.values() if isinstance(t,dict)}; lead=st.get('lead') or 0; begun=False; L=[]
     for label,raw in B:
@@ -131,6 +131,7 @@ def second(tables,B):
         gapfirst=len(R[0])>w and R[0][-1][:1]=='+'          # listen står i etapens rækkefølge: tiderne er afstand til den førende
         R=[r for r in R if len(r)>=3]
         if len(R)<3: continue
+        if rider and 'points' not in tables and re.match(r'(?i)\W*points',label) and all(len(r)==3 and slug(r[2]) in squads for r in R): tables['points']={'rows':[[i,r[1],r[2],None] for i,r in enumerate(R,1)]}; continue
         if rider and 'youth' not in tables and re.search(r'(?i)young|youth|u[/-]?25',label) and all(len(r)==3 and slug(r[2]) in squads for r in R): tables['youth']={'rows':[[i,r[1],r[2],None] for i,r in enumerate(R,1)]}; continue      # rækkefølgen er kendt, men ikke tiderne
         kind='time' if sum(tim(r[-1]) for r in R)>=.9*len(R) else 'num' if all(r[-1].isdigit() for r in R) else None
         if not kind or kind=='num' and team: continue
@@ -150,11 +151,11 @@ def second(tables,B):
             if None in V: continue
             low=min(V); out=[[i,q[1],*q[2:-1],v-low] for i,(v,q) in enumerate(sorted(zip(V,out),key=lambda x:x[0]),1)]; base=0
         if out[0][0]!=1 and min(q[0] for q in out)!=1: continue
-        out.sort(key=lambda q:q[0]); L.append([S,kind,team,{'rows':out,**({'lead':base} if kind=='time' else {})},len(out)])
+        out.sort(key=lambda q:q[0]); L.append([S,kind,team,{'rows':out,**({'lead':base} if kind=='time' else {})},len(out),bool(re.search(r'(?i)young|youth|u[/-]?25',label))])
     done=[set(slug(str(r[1])) for r in t['rows'][:6]) for t in tables.values() if isinstance(t,dict)]
     same=lambda k,q:k in tables and sig(tables[k]['rows'])==q[0]
     for i,q in enumerate(L):
-        S,kind,team,t,n=q
+        S,kind,team,t,n,_=q
         if team:
             if 'teams' not in tables and 'ttt' not in tables or 'teams' not in tables and not same('ttt',q): tables['teams']=t
         elif kind=='num':
@@ -162,6 +163,7 @@ def second(tables,B):
             later=[x for x in L[i+1:] if x[1]=='num']
             if 'points' not in tables and ('kom' not in tables or any(same('kom',x) for x in later)): tables['points']=t
             elif 'kom' not in tables and 'points' in tables and any(same('points',x) for x in L[:i]): tables['kom']=t
+        elif kind=='time' and 'gc' not in tables and 'youth' not in tables and n<.9*len(crew) and len(crew)>=60 and lead and (not t['lead'] or t['lead']>=lead) and (any(x[1]=='num' for x in L[:i]) or q[5]) and len(t['rows'])<100: tables['youth']=t      # efter første etape, hvor etapens resultat også er den samlede stilling
         elif kind=='time' and not t['lead'] and 'youth' not in tables and 'gc' in tables and n<.9*len(tables['gc']['rows']) and any(x[1]=='num' for x in L[:i]): tables['youth']=t
         elif kind=='time' and t['lead'] and t['lead']>=((tables['gc'].get('lead') or 1e9) if 'gc' in tables else 1.15*lead) and lead:
             if same('gc',q) and len(tables['gc']['rows'])>=n and not('youth' not in tables and any(same('gc',x) for x in L[:i])): continue
