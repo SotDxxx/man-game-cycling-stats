@@ -142,7 +142,7 @@ def gaps(R,rid,y,one,S,final,SC,cs,cd,done):
         if end and done: continue
         if not text or i<len(S)-1:
             for lab,part,K in(('gc','stage',['gc']),('jersey','jersey',['points','kom']),('youth','youth',['youth']),('teams',None,['teams'])):
-                L=[k for k in K if k not in T and (n,k) not in wrong and (k=='gc' and i or any(k in q['tables'] for _,q in S[:i])) and (any(k in q['tables'] for _,q in S[i+1:]) or final)]
+                L=[k for k in K if k not in T and (n,k) not in wrong and (k=='gc' and i or k=='youth' or k=='points' and any(q['type']!='TTT' for _,q in S[:i+1]) or any(k in q['tables'] for _,q in S[:i])) and (any(k in q['tables'] for _,q in S[i+1:]) or final)]
                 if final and i==len(S)-1: L=[]
                 if L: add(n,tid,'Missing table',f"The {' and '.join(AFT[k] for k in L)} classification{'s' if len(L)>1 else ''} after this stage {'are' if len(L)>1 else 'is'} not in the post, or cannot be read.",'Daily bonus' if part and paid(sc(part),'lead') else '')
         for k in('points','kom','youth'):
