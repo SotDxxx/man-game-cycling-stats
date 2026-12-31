@@ -99,6 +99,11 @@ def audit(R):
             if prev and (L:=[r for r in g if r in prev and r in st and not -1<=prev[r]+st[r]-g[r]<=30]):
                 public(R,n,'Times',f"Stage time and overall time do not add up for {many(L)}. Both are shown as posted.")
         prev=g or prev
+    AFT={'gc':'general','points':'points','kom':'mountains','youth':'youth','teams':'team'}; end='final' in R['stages']      # stillinger, der mangler undervejs: først fra den dag, klassementet er begyndt
+    for n,T in S if end else S[:-1]:
+        if not {'stage','ttt'}&set(T): continue
+        L=[k for k in AFT if k not in T and (k=='gc' or any(k in q for m,q in S if m<n)) and any(k in q for m,q in S if m>n or end) and not(end and n==S[-1][0])]
+        if L: public(R,n,'Missing table',f"The {' and '.join([', '.join(AFT[k] for k in L[:-1]),AFT[L[-1]]] if len(L)>1 else [AFT[L[0]]])} classification{'s' if len(L)>1 else ''} after this stage {'are' if len(L)>1 else 'is'} not in the post, or cannot be read.")
     n,T=S[-1]
     if 'final' not in R['stages'] and 'gc' in T:
         for k in('points','youth','teams'):
@@ -778,6 +783,8 @@ def stat(r):
         if x[0] in EXID or x[1] in('points','kom','youth','teams') or x[3]=='DNF': continue
         q=by[int(x[0][:4])]
         if x[7]!='TTT': q[1]+=x[3]==1; q[2]+=x[3]<=3; q[3]+=x[3]<=10
+    for x in r['res']:                               # mesterskaber, OL og l'Avenir: tæller i sejre, top 3 og top 10, men ikke i løbsdage og point
+        if x[0] in EXID and (x[1] in('day','gc') or isinstance(x[1],int)) and x[3]!='DNF' and x[7]!='TTT' and x[3]<=10: q=by[int(x[0][:4])]; q[1]+=x[3]==1; q[2]+=x[3]<=3; q[3]+=1
     return by
 extra=[r for r in races if r.get('extra')]; races=[r for r in races if not r.get('extra')]
 races.sort(key=lambda r:(r['log'][-1][-1] or 0) if r['log'] else 0,reverse=True)
@@ -819,10 +826,10 @@ def status(k):
     if not x[2] or slug(x[2])=='free-agent':
         b=D.date.fromisoformat(x[4]) if x[4] else today; return ['Retired' if today.year-b.year-((today.month,today.day)<(b.month,b.day))>=37 else 'No Contract',None]
     t=tkey(x[2]); n=REF[NY]['t'][t]['name'] if t else x[2]; i=f'{slug(n)}-{NY}'; return [n,i if i in teams else None]
-RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div'),*([LOANS[y][k][0]] if k in LOANS[y] else [])] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),1 if all(x[0] in EXID for x in r['res']) and r['res'] else 0,int(r['born'][:4]) if r.get('born') else None,quits(r) or 0,other(r) or 0,{y:w for y in r['teams'] if (w:=(STAT.get(int(y),{}).get(k) or [None]*19)[18])} or 0] for k,r in riders.items()],key=lambda x:x[1])
+RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div') if v[0] else None,*([LOANS[y][k][0]] if k in LOANS[y] else [])] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),1 if all(x[0] in EXID for x in r['res']) and r['res'] else 0,int(r['born'][:4]) if r.get('born') else None,quits(r) or 0,other(r) or 0,{y:w for y in r['teams'] if (w:=(STAT.get(int(y),{}).get(k) or [None]*19)[18])} or 0] for k,r in riders.items()],key=lambda x:x[1])
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
 # Ranglister pr. måned og kategori: point (uden wildcard) og sejre, lagt sammen pr. rytter og hold. Måned 0: løbet har ingen dato i kalenderen.
-RI={r['id']:r for r in races}; mon=lambda i,d:int(d[5:7]) if RI[i]['cal'] and d else 0; iswin=lambda q:q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int))
+XC={r['id']:r['cat'] for r in extra}; RI={r['id']:r for r in races}; mon=lambda i,d:int(d[5:7]) if RI[i]['cal'] and d else 0; iswin=lambda q:q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int))
 PR=C.defaultdict(lambda:C.defaultdict(lambda:[0,0])); PT=C.defaultdict(lambda:C.defaultdict(lambda:[0,0])); RDV={(k,q[0]):q[9] for k,_,Q,*_ in RL for q in Q}; WP=C.defaultdict(C.Counter)
 for k,r in riders.items():
     for q in r['res']:
@@ -830,6 +837,8 @@ for k,r in riders.items():
         i=q[0]; y=RI[i]['season']; c=RI[i]['cat']; m=mon(i,q[2]); v=0 if q[6] in RI[i]['wild'] else q[8] or 0; w=iswin(q) and q[7]!='TTT'
         if v or w: x=PR[y][k,m,c]; x[0]+=v; x[1]+=w
         if v: PT[y][q[6],m,c][0]+=v; WP[k][y*12+m-1 if m else None]+=v
+    for q in r['res']:
+        if q[0] in EXID and iswin(q) and q[7]!='TTT': PR[int(q[0][:4])][k,0,XC[q[0]]][1]+=1      # mesterskaber: kun rytterens sejre
 for t,q in teams.items():
     for x in q['res']:
         if iswin(x) and x[0] in RI: PT[q['season']][t,mon(x[0],x[2]),RI[x[0]]['cat']][1]+=1
@@ -891,7 +900,7 @@ def career(k,y):
         i=q[0]; z=int(i[:4])
         if z<y or q[3]=='DNF' or q[7]=='TTT': continue
         if i in EXID:
-            if z>=y and q[3]==1 and XR.get(i,{}).get('cat') in('WC','OL'): o[5]+=1
+            o[5]+=q[3]==1 and XR.get(i,{}).get('cat') in('WC','OL'); o[0]+=iswin(q) and XR.get(i,{}).get('cat')!='U23'
             continue
         c=RI[i]['cat']; o[1]+=0 if q[6] in RI[i]['wild'] else q[8] or 0; w=q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int)); o[0]+=w
         if c=='GT':
@@ -923,10 +932,12 @@ dump('official.json',OF)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])
 json.dump([TYPED,ODD],open('/tmp/typed.json','w')) if os.environ.get('MGCS_DEBUG') else None
+# Statistik pr. kategori: ét kort referat af hvert løb, lagt sammen på siden, så man kan vælge ét løb eller alle
+import statcat; statcat.dump(races,riders,teams,LINE,iso,dump)
 import news
 FEED=sorted([[r['id'],r['name'],r['season'],r['nat'],r['oneday'],*l] for r in races for l in r['log']],key=lambda x:-x[-1])
-NEWS=lambda L:news.make(L,races,riders,EXID,FLAG['flags'],lambda i:json.load(open(f'site/data/races/{i}.json',encoding='utf-8')),iso)
-MARK=lambda y:news.marks(y,races,riders,teams,LINE,EXID,FLAG['flags'],iso); mark=MARK(now)
+NEWS=lambda L:news.make(L,races,riders,EXID,FLAG['flags'],lambda i:json.load(open(f'site/data/races/{i}.json',encoding='utf-8')),iso,extra)
+MARK=lambda y:news.marks(y,races,riders,teams,LINE,EXID,FLAG['flags'],iso,extra); mark=MARK(now)
 if os.environ.get('MGCS_DEBUG'): [print('MILEPÆL',y,k,v) for y in(now-1,now) for k,v in MARK(y).items()]
 hot=NEWS(FEED[:6]); topr=sorted([[r[0],r[1],r[3],q[5],q[7]] for r in RL for q in r[2] if q[0]==now and q[9]=='PT' and q[7]],key=lambda x:(-x[4],x[1]))[:10]
 if os.environ.get('MGCS_DEBUG'): [print('NYHED',h['why'] if h.get('why') else '-',h['news']) for i in range(0,150,3) for h in NEWS(FEED[i:i+3])]

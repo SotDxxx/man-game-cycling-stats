@@ -42,6 +42,9 @@ def take(forum,tid,t,again=False):
     if (pa:=load('data/ref/patches.json',{}).get(str(tid))) and pa['from'] in tables and pa.get('base') in(None,crc(tables[pa['from']])):      # er opslaget rettet siden, bruges det rettede
         old=tables.pop(pa['from']); tables[pa['to']]={**old,'lead':None,'rows':pa['top']+([] if pa.get('replace') else old['rows'])}
     if not {'stage','gc','ttt'}&set(tables) and (more:=fetch.rest(tid,page,str(tid) in state['done'])): posted,tables,warn=parse(page+more,st=='final')
+    if tables and (not {'gc','points','youth'}<=set(tables) if st is not None else len(tables.get('stage',{'rows':[]})['rows'])<60) and (more:=fetch.rest(tid,page,str(tid) in state['done'])):      # resten af stillingerne kan stå i et svar på side 2
+        q=parse(page+more,st=='final')
+        if (set(q[1])>set(tables) or st is None and set(q[1])>=set(tables)) and all(len(q[1][k]['rows'])>=len(tables[k]['rows']) for k in tables if k!='otl'): posted,tables,warn=q
     y=season(tid,posted)
     if again and not {'stage','gc','ttt'}&set(tables): return False
     if not {'stage','gc','ttt'}&set(tables):

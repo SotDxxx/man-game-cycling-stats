@@ -6,8 +6,8 @@ o=lambda n:ORD[n] if n<len(ORD) else f"{n}{'th' if 10<n%100<14 else {1:'st',2:'n
 num=lambda n:['no','one','two','three','four','five','six','seven','eight','nine','ten'][n] if n<11 else str(n)
 gap=lambda g:f"{g} second{'s'*(g!=1)}" if g<60 else f'{g//3600}:{g//60%60:02}:{g%60:02}' if g>=3600 else f'{g//60}:{g%60:02}'
 ser=lambda L:', '.join(L[:-1])+' and '+L[-1] if len(L)>1 else L[0]
-def make(items,races,riders,ex,FL,load,nat):
-    RI={r['id']:r for r in races}; BY={}
+def make(items,races,riders,ex,FL,load,nat,extra=()):
+    RI={r['id']:r for r in [*races,*extra]}; BY={}
     for r in races: BY.setdefault(r['line'],[]).append(r)
     iswin=lambda q:q[3]==1 and q[7]!='TTT' and (q[1] in('day','gc') or isinstance(q[1],int))
     def one(f,used):
@@ -26,7 +26,7 @@ def make(items,races,riders,ex,FL,load,nat):
         if not top or top[0][0]!=1: return {**out,'news':None}
         if ttt: return {**out,'news':[f"{top[0][5]} wins {'the team time trial in ' if not m['oneday'] else ''}{race}",f"The gap to {top[1][5]} in second place is {gap(top[1][7])}." if len(top)>1 and top[1][7] else '']}
         w,wn,wc=top[0][1:4]; team=top[0][5]; W=f'[[r|{w}|{wn}]]'; sec=f'[[r|{top[1][1]}|{top[1][2]}]]' if len(top)>1 else ''; g=top[1][7] if len(top)>1 else 0; pos={D['riders'][a[1]][0]:a[0] for a in t['rows']}
-        when=lambda q:(RI[q[0]]['season'],q[2] or ''); here=(m['season'],s['date'] or '9'); R=[q for q in riders[w]['res'] if q[0] not in ex and q[0] in RI and when(q)<=here and not(q[0]==rid and q[1]=='gc')]; wins=[q for q in R if iswin(q)]; me=lambda q:q[0]==rid and q[1]==('day' if m['oneday'] else n)
+        when=lambda q:(RI[q[0]]['season'],q[2] or ''); here=(m['season'],s['date'] or '9'); R=[q for q in riders[w]['res'] if q[0] in RI and (when(q)<=here if q[0] not in ex else iswin(q) and (RI[q[0]]['season']<m['season'] or RI[q[0]]['season']==m['season'] and (q[2] or '9')<=(f[12] or ''))) and not(q[0]==rid and q[1]=='gc')]; wins=[q for q in R if iswin(q)]; me=lambda q:q[0]==rid and q[1]==('day' if m['oneday'] else n)
         prev=[q for q in wins if not me(q)]; old=sorted([r for r in BY[m['line']] if r['season']<m['season'] and r.get('gc') and r['gc'][0]],key=lambda r:-r['season']); ly=next((r for r in old if r['season']==m['season']-1),None); teamres=[q for q in S and t['rows'][:3]]; same=len(teamres)>2 and len({a[2] for a in teamres})==1
         beat=''                                          # sidste års vinder
         if ly and m['oneday'] and ly['gc'][0]!=w and ly['gc'][0] in pos:
@@ -70,7 +70,7 @@ def make(items,races,riders,ex,FL,load,nat):
         x=max(F,key=lambda x:x[0]); used.add(x[1]); return {**out,'news':[x[2],x[3].replace('. .','.').replace('..','.').strip(' .')+'.' if x[3].strip(' .') else ''],'why':x[1]}
     used=set(); return [one(f,used) for f in items]
 
-def marks(season,races,riders,teams,line,ex,FL,nat):
+def marks(season,races,riders,teams,line,ex,FL,nat,extra=()):
     """Rekorder og milepæle: højst ca. én om ugen, altid knyttet til det løb eller den etape, der udløser dem.
     Resultaterne gennemgås i den rækkefølge, de er lagt op, så en nyhed bliver stående, når den først er kommet."""
     import collections as C,datetime as DT
@@ -95,6 +95,9 @@ def marks(season,races,riders,teams,line,ex,FL,nat):
         return out
     for k,r in riders.items():
         for q in r['res']:
+            if q[0] in ex and iswin(q) and int(q[0][:4])<=season:      # mesterskaber tæller med i rytterens sejre
+                NAME['r',k]=f"[[r|{k}|{riders[k]['name']}]]"; NAME['r',(k,int(q[0][:4]))]=NAME['r',k]; L['win']['r',k]+=1; L['year']['r',(k,int(q[0][:4]))]+=1
+                if c:=nat(k): L['cwin']['c',c]+=1; L['nat',c]['r',k]+=1; NAME['c',c]=f"[[l|nation--{c}|{FL[c][1]}]]"
             if q[0] in ex or q[0] not in RI or q[3]=='DNF': continue
             m=RI[q[0]]
             if m['season']<season:

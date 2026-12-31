@@ -209,6 +209,7 @@ def read(page,final=False):
             if c and re.fullmatch(r'\d+\.',c[0]): c[0]=c[0][:-1]
             if kind in('points','kom') and len(c)==3 and c[0].isdigit() and c[2].isdigit(): c=[c[0],c[1],'',c[2]]
             while len(c)>n and not c[-1]: c.pop()
+            if kind in('gc','youth') and len(c)==3 and not known(c[1]) and c[0].isdigit() and re.search(r'[^\W\d]{2}\S* \S*[^\W\d]{2}',c[1]) and (re.match(r'\+ ?\d|s\.t\.',c[2]) or re.match(r'\d+h\d',c[2])): c=[c[0],c[1],'',c[2]]          # holdet mangler i tabellen og findes i etapens resultat
             if team and len(c)>n+1 and re.fullmatch(r'\d+ ?\(\d+(?: ?\+ ?\d+)+\)',c[-1]): c.pop()          # placeringssum ved tidslighed står efter tiden
             if c[-2:]==['s.','t.']: c[-2:]=['s.t.']
             if c and re.fullmatch(r'OOT|OTL|DNF|DNS|DS?Q|HD',c[0],re.I): otl.append(c[1:n]); continue
