@@ -467,6 +467,9 @@ for R in map(clean,files):
     S=sorted((int(k),v) for k,v in R['stages'].items() if k.isdigit()); final=R['stages'].get('final')
     if len(S)>1 and not R.get('extra') and not R.get('oneday') and S[0][0]<2 and 'gc' not in S[0][1]['tables'] and len(S[0][1]['tables'].get('stage',{'rows':[]})['rows'])>=20 and any('gc' in q['tables'] for _,q in S[1:]):      # samlet stilling efter første etape: det er etapens resultat
         T=S[0][1]['tables']; T['gc']={'lead':T['stage'].get('lead'),'rows':[[i if S[0][1]['type']=='TTT' else r[0],*r[1:]] for i,r in enumerate(T['stage']['rows'],1)]}; public(R,S[0][0],'Worked out','The post has no general classification after the first stage, so the stage result is used. Bonus seconds are not included.')
+    if len(S)>1 and not R.get('extra') and not R.get('oneday') and S[0][0]<2 and (j:=next((j for j,(_,q) in enumerate(S) if q['type']!='TTT'),None)) is not None and not any('points' in q['tables'] for _,q in S[:j+1]) and any('points' in q['tables'] for _,q in S[j+1:]):      # pointstillingen efter første linjeetape eller enkeltstart: de fleste point ligger på målstregen, så etapens top 3 bruges
+        T=S[j][1]['tables']; top=T.get('stage',{'rows':[]})['rows'][:3]
+        if len(top)==3 and [r[0] for r in top]==[1,2,3]: T['points']={'rows':[[r[0],r[1],r[2],None] for r in top]}; public(R,S[j][0],'Worked out','The post has no points classification after this stage, so the first three of the stage are used as the first three in the points classification.')
     if not S and not final: continue
     last=S[-1][1] if S else final
     ck,plan=(sl,None) if X else planned(y,sl); USED.add((y,ck))
