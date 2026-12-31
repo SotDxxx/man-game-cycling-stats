@@ -164,3 +164,5 @@ main section>h2>a:not(.f){text-decoration:underline;text-decoration-color:var(--
 
 .nw{white-space:nowrap}.sub+.flt{margin-top:18px}
 .more{margin:10px 0 0}.more .lnk{display:inline-block;margin:0;padding:8px 14px;border:1px solid var(--line);border-radius:6px;font-weight:600;text-decoration:none;cursor:pointer}.more .lnk:hover{border-color:currentColor}
+.dnk .lnk{display:block;text-align:left;padding:0;border:0;background:none;font:inherit;color:inherit}.dnk .lnk:hover span{text-decoration:underline}.dnk b+span{display:block;max-width:170px}
+.dnk+.note{margin-bottom:22px}#dn2,#dn3,#dn4,#dn5{margin-top:34px}@media(max-width:600px){.dnk{gap:14px 0}.dnk>div{width:50%}}

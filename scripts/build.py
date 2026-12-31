@@ -32,7 +32,7 @@ PUBLIC=[]                                  # 'Data notes' på siden: fejl i foru
 for y,c in CAL.items():
     for k,r in c.items(): r['nat']=alias['flags'].get(k,r['nat'])
     for k,v in alias.get('season_classes',{}).get(str(y),{}).items():
-        if k in c and c[k]['cls']!=v: PUBLIC.append([f'{y}-{k}',y,None,None,'Class',f"Listed as {c[k]['cls']} in the season calendar, but scored as {v}. This site uses {v}."]); c[k]['cls']=v
+        if k in c and c[k]['cls']!=v: PUBLIC.append([f'{y}-{k}',y,None,None,'Class',f"Listed as {c[k]['cls']} in the season calendar, but scored as {v}. This site uses {v}.",3,'']); c[k]['cls']=v
 KMS=json.load(open('data/ref/lengths.json')) if os.path.exists('data/ref/lengths.json') else {}      # km læst på profilbillederne
 PROF={int(p[-9:-5]):json.load(open(p,encoding='utf-8')) for p in glob.glob('data/ref/profiles-*.json')}
 def planned(y,sl):
@@ -78,7 +78,7 @@ EXTRA=json.load(open('data/ref/rider-info.json')) if os.path.exists('data/ref/ri
 iso=lambda k:alias.get('rider_flags',{}).get(k) or EXTRA.get(k,{}).get('nat') or (FLAG['ioc'].get(INFO[k][3]) if k in INFO else None)
 riders=C.defaultdict(lambda:{'name':'','teams':{},'res':[],'pts':C.Counter(),'wc':C.Counter()})
 teams=C.defaultdict(lambda:{'name':'','season':0,'riders':{},'res':[],'tot':[0,0,0],'pts':0,'wc':0,'races':{}})
-def public(R,n,what,text): PUBLIC.append([f"{R['season']}-{slug(R['name'])}",R['season'],n,R['stages'][str(n)]['tid'],what,text])
+def public(R,n,what,text,lv=3): PUBLIC.append([f"{R['season']}-{slug(R['name'])}",R['season'],n,R['stages'][str(n)]['tid'],what,text,lv,''])
 KN={'points':'points','kom':'mountains','youth':'youth','teams':'team'}
 def audit(R):
     """Samlet tid skal være forrige samlede tid + etapetid - bonus, og de samme ryttere skal stå i begge lister."""
@@ -87,27 +87,75 @@ def audit(R):
         if (q:=R['stages'][str(n)].get('reb')): 
             if q=='text' and not R.get('extra'): public(R,n,'From the report','The results were not exported to the forum. What the race report says about the result has been entered by hand.')
         elif 'stage' in T and all(r[3] is None for r in T['stage']['rows']):
-            short=len(T['stage']['rows'])<60; public(R,n,'Times',f"The post has no times{', and only the first '+str(len(T['stage']['rows']))+' riders are listed' if short else ''}.")
+            short=len(T['stage']['rows'])<60; public(R,n,'Times',f"The post has no times{', and only the first '+str(len(T['stage']['rows']))+' riders are listed' if short else ''}.",2)
     if R.get('oneday') or not S: return
     many=lambda L:f"{len(L)} riders" if len(L)>3 else ', '.join(sorted(L))
     for n,T in S:
         ab=lambda t:{r[1]:T[t]['lead']+r[3] for r in T[t]['rows'] if r[3] is not None} if t in T and 'lead' in T[t] else {}
         g,st=ab('gc'),ab('stage')
         if g and st:
-            if L:=set(g)-set(st): public(R,n,'Missing riders',f"In the general classification but not in the stage result: {many(L)}.")
-            if L:=set(st)-set(g): public(R,n,'Missing riders',f"In the stage result but not in the general classification: {many(L)}.")
             if prev and (L:=[r for r in g if r in prev and r in st and not -1<=prev[r]+st[r]-g[r]<=30]):
-                public(R,n,'Times',f"Stage time and overall time do not add up for {many(L)}. Both are shown as posted.")
+                public(R,n,'Times',f"Stage time and overall time do not add up for {many(L)}. Both are shown as posted.",4)
         prev=g or prev
-    AFT={'gc':'general','points':'points','kom':'mountains','youth':'youth','teams':'team'}; end='final' in R['stages']      # stillinger, der mangler undervejs: først fra den dag, klassementet er begyndt
-    for n,T in S if end else S[:-1]:
-        if not {'stage','ttt'}&set(T): continue
-        L=[k for k in AFT if k not in T and (k=='gc' and n>S[0][0] or any(k in q for m,q in S if m<n)) and any(k in q for m,q in S if m>n or end) and not(end and n==S[-1][0])]
-        if L: public(R,n,'Missing table',f"The {' and '.join([', '.join(AFT[k] for k in L[:-1]),AFT[L[-1]]] if len(L)>1 else [AFT[L[0]]])} classification{'s' if len(L)>1 else ''} after this stage {'are' if len(L)>1 else 'is'} not in the post, or cannot be read.")
-    n,T=S[-1]
-    if 'final' not in R['stages'] and 'gc' in T:
-        for k in('points','youth','teams'):
-            if k not in T: public(R,n,'Missing table',f"The final {KN[k]} classification is not in the post, so no MG Points are given for it.")
+AFT={'gc':'general','points':'points','kom':'mountains','youth':'youth','teams':'team'}
+PTS,LACK,OWN,ASIS=1,2,3,4           # gruppen på siden Data notes: mangler med betydning for point, mangler uden, sidens egne antagelser, vist som i opslaget
+OLDY={int(k[:4]) for k in json.load(open('data/ref/official-old.json',encoding='utf-8'))}      # sæsoner, hvor totalen er kopieret fra de officielle lister: huller ændrer ikke pointene
+def paid(T,k='pos'):
+    """Sidste placering, der giver point"""
+    if not T: return 0
+    if k=='pos' and any(v>0 for _,v in T['over']): return max(l for l,v in T['over'] if v>0)
+    return max((i for i,v in enumerate(T[k],1) if v>0),default=0)
+def holes(rows,hid=()):
+    """Placeringer, der springes over i listen"""
+    out=[]; off=0; was=0
+    for i,r in enumerate(sorted(rows,key=lambda r:r[0]),1):
+        if r[0]>was and (d:=r[0]-i-off)>0: out+=range(r[0]-d,r[0]); off+=d
+        was=max(was,r[0])
+    return [p for p in out if p not in hid]
+def spell(L): return ', '.join(map(str,L[:4]))+(f' and {len(L)-4} more' if len(L)>4 else '')
+def lost(rid,y,n,tid,sc):
+    live=bool(sc) and y not in OLDY
+    PUBLIC.append([rid,y,n,tid,'No result','The post has no result that can be read.' if tid else 'No post with the result of this stage has been found on the forum.',PTS if live else LACK,('Race points' if n is None else 'Stage points') if live else ''])
+def gaps(R,rid,y,one,S,final,SC,cs,cd,done):
+    """Hvad mangler der i løbets opslag, og betyder det noget for MG Points?"""
+    if R.get('extra'): return
+    live=bool(SC and cs) and y not in OLDY; wrong=R.get('wrong',{}); many=lambda L:f"{len(L)} riders" if len(L)>3 else ', '.join(sorted(L)); rows=lambda T,k:T.get(k,{}).get('rows',[])
+    def add(n,tid,what,text,eff=''): PUBLIC.append([rid,y,None if one else n,tid,what,text,PTS if live and eff else LACK,eff if live else ''])
+    sc=lambda part:(SC or {}).get(part,{}).get(cd if part=='day' else cs) if SC else None
+    fields=[max(len(rows(q['tables'],'stage')),len(rows(q['tables'],'gc'))) for _,q in S]
+    for i,(n,s) in enumerate(S):
+        T=s['tables']; end=i==len(S)-1 and not final; tid=s['tid']; ttt=s['type']=='TTT'; D=paid(sc('day' if one else 'stage')); text=s.get('reb') in('text','pic'); F=max(fields[i:] or [0]); short=False
+        main='ttt' if ttt and 'ttt' in T else 'stage' if 'stage' in T else 'ttt' if 'ttt' in T else None; eff='Race points' if one else 'Stage points'
+        if (n,'stage') in wrong: add(n,tid,'Wrong table',wrong[n,'stage'],'' if main else eff)
+        elif not main: add(n,tid,'No result','The post has no '+('result' if one else 'stage result')+', or it cannot be read.',eff)
+        else:
+            q=rows(T,main); N=len(q); H=[] if ttt and main=='stage' else [h for h in holes(q,T[main].get('hid',())) if h<=max(D,20)]
+            if q[0][0]>1 and 1 not in T[main].get('hid',()): add(n,tid,'Incomplete result',f"The result starts at place {q[0][0]}. The places before that are missing.",eff)
+            elif H: add(n,tid,'Incomplete result',f"Place{'s' if len(H)>1 else ''} {spell(H)} {'are' if len(H)>1 else 'is'} missing in the result.",eff if min(H)<=D else '')
+            short=main=='stage' and (N<.9*F or one and N<60)
+            if short: add(n,tid,'Incomplete result',f"{'The race report only gives' if text else 'The post only lists'} the first {N} rider{'s' if N>1 else ''}{'' if one else f' of about {F}'}.",eff if N<min(D,F if not one else 999) else '')
+        if one: continue
+        g,st={r[1] for r in rows(T,'gc')},{r[1] for r in rows(T,'stage')}; gs=len(g)<.9*F
+        if g and st and not short and not gs:
+            if L:=g-st: add(n,tid,'Missing riders',f"In the general classification but not in the stage result: {many(L)}.")
+            if L:=st-g: add(n,tid,'Missing riders',f"In the stage result but not in the general classification: {many(L)}.",'Final points' if end and done and len(g)<paid(sc('gc')) else '')
+        if end and done: continue
+        if not text or i<len(S)-1:
+            for lab,part,K in(('gc','stage',['gc']),('jersey','jersey',['points','kom']),('youth','youth',['youth']),('teams',None,['teams'])):
+                L=[k for k in K if k not in T and (n,k) not in wrong and (k=='gc' and i or any(k in q['tables'] for _,q in S[:i])) and (any(k in q['tables'] for _,q in S[i+1:]) or final)]
+                if final and i==len(S)-1: L=[]
+                if L: add(n,tid,'Missing table',f"The {' and '.join(AFT[k] for k in L)} classification{'s' if len(L)>1 else ''} after this stage {'are' if len(L)>1 else 'is'} not in the post, or cannot be read.",'Daily bonus' if part and paid(sc(part),'lead') else '')
+        for k in('points','kom','youth'):
+            if (n,k) in wrong: add(n,tid,'Wrong table',wrong[n,k],'Daily bonus' if paid(sc('youth' if k=='youth' else 'jersey'),'lead') else '')
+    if one or not done: return
+    n,s=S[-1]; q=final or s; T=q['tables']; tid=q['tid']
+    for k,part in(('gc','gc'),('points','jersey'),('kom','jersey'),('youth','youth'),('teams','teams')):
+        D=paid(sc(part)); t=rows(T,k)
+        if (n,k) in wrong: add(n,tid,'Wrong table',wrong[n,k],'Final points' if D else '')
+        elif not t:
+            if k in('gc','points') or any(k in x['tables'] for _,x in S) or k in('youth','teams') and y>=2010: add(n,tid,'Missing table',f"The final {AFT[k]} classification is not in the post, or cannot be read.",'Final points' if D else '')
+        elif H:=[h for h in holes(t,T[k].get('hid',())) if h<=max(D,10)]: add(n,tid,'Incomplete result',f"Place{'s' if len(H)>1 else ''} {spell(H)} {'are' if len(H)>1 else 'is'} missing in the final {AFT[k]} classification.",'Final points' if min(H)<=D else '')
+        if k=='gc' and t and len(t)<.9*fields[-1]: add(n,tid,'Incomplete result',f"The final general classification only lists the first {len(t)} of about {fields[-1]} riders.",'Final points' if len(t)<min(D,fields[-1]) else '')
 races=[]; notes=[]; USED=set(); CALID={}
 files=[json.loads(open(p,encoding='utf-8').read().replace('&#322;','ł')) for p in sorted(glob.glob('data/results/*/*.json'))]
 REB=json.load(open('data/ref/rebuilt.json',encoding='utf-8')) if os.path.exists('data/ref/rebuilt.json') else {}
@@ -173,7 +221,7 @@ for R in files:                           # samme rytter under to navne i samme 
 HIDE=set(alias.get('hidden_riders',[]))   # ikke rigtige ryttere: fjernes fra resultaterne, de øvriges placering står som på forummet
 for R in files:
     for s in R['stages'].values():
-        for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if not(len(r)==4 and all(slug(n) in HIDE for n in r[1].split(' / ')))]
+        for t in s['tables'].values(): ok=[not(len(r)==4 and all(slug(n) in HIDE for n in r[1].split(' / '))) for r in t['rows']]; t.setdefault('hid',[]).extend(r[0] for r,v in zip(t['rows'],ok) if not v); t['rows']=[r for r,v in zip(t['rows'],ok) if v]
         if s.get('otl'): s['otl']=[r for r in s['otl'] if slug(r[0]) not in HIDE]
 LANDS={**{v[1].lower():k for k,v in FLAG['flags'].items()},'usa':'us','great britain':'gb','russia':'ru','czech republic':'cz'}; EXID=set(); SNAP=None
 newest=max((s['posted'] or '' for R in files for s in R['stages'].values()),default='')
@@ -275,7 +323,7 @@ def clean(R):
     y=R['season']; ref=REF.get(y,NONE); seen=C.defaultdict(C.Counter)
     filler=lambda x:isinstance(x,str) and re.fullmatch(r'(ct-|pct-|pt-|the-|my-)?z?control-?(team)?(-i+)?|division-2-team',slug(x))
     for s in R['stages'].values():            # Control Team er kun fyld i simulationen og må aldrig vises
-        for t in s['tables'].values(): t['rows']=[r for r in t['rows'] if not any(map(filler,r[1:3])) and r[1]]
+        for t in s['tables'].values(): t.setdefault('hid',[]).extend(r[0] for r in t['rows'] if any(map(filler,r[1:3])) or not r[1]); t['rows']=[r for r in t['rows'] if not any(map(filler,r[1:3])) and r[1]]
         if s.get('otl'): s['otl']=[r for r in s['otl'] if not any(map(filler,r))]
         for k in [k for k,t in s['tables'].items() if not t['rows']]: del s['tables'][k]
     for s in R['stages'].values():            # parløb: 'A / B' er to ryttere med samme placering
@@ -351,7 +399,7 @@ def clean(R):
         bad=sum(k in now and abs(now[k]-T['stage']['lead']-r[3])>30 for r in T['stage']['rows'] for k in[slug(r[1])])
         if now and bad>.5*len(T['stage']['rows']) and len(now)>=len(T['stage']['rows']):
             low=min(now.values()); T['stage']={'lead':low,'rows':sorted(([r[0],r[1],r[2],now[slug(r[1])]-low] for r in T['stage']['rows']),key=lambda r:(r[0],r[3]))}
-            notes.append(f"{R['name']} {y} etape {n}: rytternes tider i holdtidskørslen er forkerte på forummet og er udregnet fra den samlede stilling"); public(R,n,'Times',"The riders' times in the team time trial are garbled in the post. They are worked out from the general classification instead.")
+            notes.append(f"{R['name']} {y} etape {n}: rytternes tider i holdtidskørslen er forkerte på forummet og er udregnet fra den samlede stilling"); public(R,n,'Worked out',"The riders' times in the team time trial are garbled in the post. They are worked out from the general classification instead.")
     side=C.Counter(slug(r[2]) for s in R['stages'].values() for k in('stage','gc') for r in s['tables'].get(k,{}).get('rows',[]))
     def team(k,given):
         t=seen[k].most_common(1)[0][0] if seen[k] else given
@@ -364,7 +412,7 @@ def clean(R):
             if k in T and base:
                 miss=[r[1] for r in T[k]['rows'] if slug(r[1]) not in base]
                 if len(miss)>max(3,.25*len(T[k]['rows'])):
-                    notes.append(f"{R['name']} {y} etape {n}: {k}-tabellen er udeladt, {len(miss)} af {len(T[k]['rows'])} ryttere kørte ikke løbet"); public(R,n,'Wrong table',f"The {KN[k]} classification belongs to another race ({len(miss)} of {len(T[k]['rows'])} riders did not start here). It is left out."); del T[k]
+                    notes.append(f"{R['name']} {y} etape {n}: {k}-tabellen er udeladt, {len(miss)} af {len(T[k]['rows'])} ryttere kørte ikke løbet"); R.setdefault('wrong',{})[int(n) if n.isdigit() else n,k]=f"The {KN[k]} classification belongs to another race ({len(miss)} of {len(T[k]['rows'])} riders did not start here). It is left out."; del T[k]
         for t in T.values():
             for r in t['rows']:
                 if len(r)==4: r[2]=team(slug(r[1]),r[2])
@@ -404,8 +452,8 @@ for R in map(clean,files):
             L=sorted(((T['gc']['lead']+r[3]-was[r[1]],i,r) for i,r in enumerate(T['gc']['rows']) if r[1] in was),key=lambda x:x[:2]); del T['stage']
             if len(L)>20 and L[1][0]-L[0][0]>12:       # klar vinder: etapen kan regnes ud af den samlede stilling
                 T['stage']={'lead':L[0][0],'rows':[[i,r[1],r[2],d-L[0][0]] for i,(d,_,r) in enumerate(L,1)]}
-                public(R,n,'Wrong table','The stage result in the post is a copy of the general classification. The result shown here is worked out from the overall times before and after the stage, so gaps can be off by a few bonus seconds.')
-            else: public(R,n,'Wrong table','The stage result in the post is a copy of the general classification. The real stage result is unknown, so no stage points are given.')
+                public(R,n,'Worked out','The stage result in the post is a copy of the general classification. The result shown here is worked out from the overall times before and after the stage, so gaps can be off by a few bonus seconds.')
+            else: R.setdefault('wrong',{})[int(n),'stage']='The stage result in the post is a copy of the general classification. The real stage result is unknown.'
     for n,s in R['stages'].items():           # holdtidskørsel, hvor opslaget kun har en rytterliste: holdets tid er den fjerde rytters fra 2025 (ny spilmotor), før det den femtes. Pointene går til de fem først nævnte på holdet
         T=s['tables']
         if R.get('extra') and R.get('oneday'): continue
@@ -417,6 +465,8 @@ for R in map(clean,files):
         L=sorted((sorted(g)[min(4 if y>=2025 else TTN,len(g))-1],i,t) for i,(t,g) in enumerate(by.items())); low=L[0][0]
         T['ttt']={'lead':T['stage']['lead']+low,'rows':[[i,t,g-low] for i,(g,_,t) in enumerate(L,1)]}
     S=sorted((int(k),v) for k,v in R['stages'].items() if k.isdigit()); final=R['stages'].get('final')
+    if len(S)>1 and not R.get('extra') and not R.get('oneday') and S[0][0]<2 and 'gc' not in S[0][1]['tables'] and len(S[0][1]['tables'].get('stage',{'rows':[]})['rows'])>=20 and any('gc' in q['tables'] for _,q in S[1:]):      # samlet stilling efter første etape: det er etapens resultat
+        T=S[0][1]['tables']; T['gc']={'lead':T['stage'].get('lead'),'rows':[[i if S[0][1]['type']=='TTT' else r[0],*r[1:]] for i,r in enumerate(T['stage']['rows'],1)]}; public(R,S[0][0],'Worked out','The post has no general classification after the first stage, so the stage result is used. Bonus seconds are not included.')
     if not S and not final: continue
     last=S[-1][1] if S else final
     ck,plan=(sl,None) if X else planned(y,sl); USED.add((y,ck))
@@ -441,7 +491,7 @@ for R in map(clean,files):
     level=R.get('class') or R['cat']
     if y<2014 and level=='PT/PTHC': level='PT'                     # ProTour HC fandtes ikke endnu
     if plan: level={'GT':'PT','Monument':'PT','PCT GTM':'HC','CT GTM':'C2'}.get(plan['cls'],plan['cls'])     # kalenderen er facit
-    elif CAL.get(y) and not X: notes.append(f"{R['name']} {y} findes ikke i kalenderen; kategori {level} er forummets"); PUBLIC.append([rid,y,None,None,'Class','The race is not in the season calendar. The forum category is shown and no MG Points are given.'])
+    elif CAL.get(y) and not X: notes.append(f"{R['name']} {y} findes ikke i kalenderen; kategori {level} er forummets"); PUBLIC.append([rid,y,None,None,'Class','The race is not in the season calendar. The forum category is shown and no MG Points are given.',3,''])
     if y in CLSX and not X: level=CLSX[y].get(sl,level)            # kategorier uden kalender: udledt af de officielle slutranglister
     if os.environ.get('MGCS_CLASS') and y in DUMP and not X and level!='PT': level=os.environ['MGCS_CLASS']
     cat=shown(plan,ck or sl,level)
@@ -466,7 +516,8 @@ for R in map(clean,files):
                     if len(r)==4 and r[2]: few[tid(r[2])].add(slug(r[1])); nm[tid(r[2])]=r[2]
         if max((len(q['tables'].get('stage',{}).get('rows',[])) for _,q in S),default=0)>=100:
             for t,z in few.items():
-                if len(z)<6 and t in allt and t not in nopay: nopay.add(t); PUBLIC.append([rid,y,None,S[0][1]['tid'],'Too few riders',f'{nm[t]} started with {len(z)} riders. From 2026 a team needs at least 6 riders at the start of a stage race to get MG Points, so the team and its riders get none here.'])
+                if len(z)<6 and t in allt and t not in nopay: nopay.add(t); PUBLIC.append([rid,y,None,S[0][1]['tid'],'Too few riders',f'{nm[t]} started with {len(z)} riders. From 2026 a team needs at least 6 riders at the start of a stage race to get MG Points, so the team and its riders get none here.',3,''])
+    gaps(R,rid,y,one,S,final,SC,cs,cd,done)
     def entry(k,t): return teams[t]['races'].setdefault(rid,{}).setdefault(k,[None,0,0,0,0,0,0])
     def give(k,t,parts):
         v=sum(parts.values())
@@ -515,7 +566,7 @@ for R in map(clean,files):
         elif s.get('crew') and SC: st['note']='The post only has the team result. MG Points go to the five best placed riders of each team in the general classification.'
         if s.get('back'): st['note']=s['back']
         if s.get('wl'): st['note']='Only the winner is known. The name is from a season win list, as the result has not been found on the forum.'
-        if (nt:=PATCH.get(str(s['tid']),{}).get('note')) and len(s['tables'].get('stage',{'rows':[]})['rows'])==len(PATCH[str(s['tid'])]['top']): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Wrong table',nt])
+        if (nt:=PATCH.get(str(s['tid']),{}).get('note')) and len(s['tables'].get('stage',{'rows':[]})['rows'])==len(PATCH[str(s['tid'])]['top']): st['note']=nt; PUBLIC.append([rid,y,None if one else n,s['tid'],'Corrected table',nt,3,''])
         for z in('nations','shared'):
             if z in s: st[z]=[[*r[:3],FLAG['ioc'].get(r[1]) or LANDS.get(r[1].lower())] for r in s[z]] if z=='nations' else s[z]
         if out: st['dnf']=[list(rx(*alive[lastseen[k]][k])) for k in out]
@@ -607,7 +658,7 @@ for R in map(clean,files):
             if n not in nums and n not in ms and not(n==1 and 0 in nums): ms[n]={'tid':None,'posted':None}
         for n,m in sorted(ms.items()):
             i=sum(e[0]!='final' and e[0]<n for e in log); dt=str(d0+D.timedelta(days=n-1)) if d0 else m['posted']
-            log.insert(i,[n,dt,None,None,None,None,None,m['posted'],m['tid'] or (log[i-1][-1] if i else 0)]); stages.insert(i,{'n':n,'tid':m['tid'],'date':dt,'posted':m['posted'],'type':None,'t':{},'miss':1}); LOST.append([y,R['name'],n,m['tid'],'none',False])
+            log.insert(i,[n,dt,None,None,None,None,None,m['posted'],m['tid'] or (log[i-1][-1] if i else 0)]); stages.insert(i,{'n':n,'tid':m['tid'],'date':dt,'posted':m['posted'],'type':None,'t':{},'miss':1}); LOST.append([y,R['name'],n,m['tid'],'none',False]); lost(rid,y,n,m['tid'],SC and cs)
     CALID[(y,ck)]=rid
     races.append({'id':rid,'key':ck or sl,'line':line(ck or sl),'name':R['name'],'season':y,'cat':cat,'nat':R.get('nat') if X else plan['nat'] if plan else NAT.get(line(sl)),**({'extra':1} if X else {}),'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':done,'of':want,'from':when[id(S[0][1] if S else final)],'to':when[id(last)],'posted':last['posted'],
       'gc':log[0][2:6] if one else head('gc'),'points':head('points'),'kom':head('kom'),'youth':head('youth'),'teams':(lambda t:[t,teams[tid(t)].get('nat')])(fin['teams']['rows'][0][1]) if 'teams' in fin else None,'km':KM or None,'wild':wild,'scale':((ct if S and S[0][1]['type']=='TTT' else cd) if one else cs) if SC else None,'log':log})
@@ -620,7 +671,7 @@ for (y,sl),L in MISS.items():                 # løb, hvor intet kunne læses: m
     a=next(iter(L.values())); one=len(L)==1 and a['one']; ck,plan=planned(y,sl); level=plan['cls'] if plan else 'PT' if y<2014 and a['cat']=='PT/PTHC' else a['cat']; level={'GT':'PT','Monument':'PT','PCT GTM':'HC','CT GTM':'C2'}.get(level,level)
     d0=D.date(y,*plan['date']) if plan and plan.get('date') else None; log=[]; stages=[]
     for n,m in sorted(L.items()):
-        dt=str(d0+D.timedelta(days=n-1)) if d0 else m['posted']; log.append([n,dt,None,None,None,None,None,m['posted'],m['tid']]); stages.append({'n':n,'tid':m['tid'],'date':dt,'posted':m['posted'],'type':None,'t':{},'miss':1}); LOST.append([y,a['name'],None if one else n,m['tid'],'none',False])
+        dt=str(d0+D.timedelta(days=n-1)) if d0 else m['posted']; log.append([n,dt,None,None,None,None,None,m['posted'],m['tid']]); stages.append({'n':n,'tid':m['tid'],'date':dt,'posted':m['posted'],'type':None,'t':{},'miss':1}); LOST.append([y,a['name'],None if one else n,m['tid'],'none',False]); lost(rid,y,None if one else n,m['tid'],P.scale(y) and plan)
     USED.add((y,ck)); CALID[(y,ck)]=rid
     races.append({'id':rid,'key':ck or sl,'line':line(ck or sl),'name':a['name'],'season':y,'cat':shown(plan,ck or sl,level),'nat':plan['nat'] if plan else NAT.get(line(sl)),'cal':plan and plan.get('date'),'prof':[ck,PROF[y][ck]['n']] if ck in PROF.get(y,{}) else None,'oneday':one,'done':True,'of':None,'from':log[0][1],'to':log[-1][1],'posted':log[-1][-2],'gc':None,'points':None,'kom':None,'youth':None,'teams':None,'wild':[],'scale':None,'miss':1,'log':log})
     dump(f'races/{rid}.json',{**races[-1],'riders':[],'teamlist':[],'stages':stages})
@@ -879,7 +930,7 @@ WR.sort(key=lambda x:(-x[-1],x[1])); ym=lambda m:[m//12,m%12+1]
 dump('world.json',{'per':[[ym(END-12*j-11),ym(END-12*j)] for j in range(3)],'r':WR,'t':sorted(WT,key=lambda x:-x[-1]),'c':sorted([[c,*v,CO(v[1:]),round(CO(v[1:])/v[0],1)] for c,v in WN.items() if c],key=lambda x:-x[-2])})
 print('verdensrangliste til og med',ym(END),len(WR),len(WT),len(WN),'uden land',WN.get(None))
 for x in PUBLIC: x[0]=next((r['id'] for r in races if r['id']==x[0]),x[0])
-PUBLIC=[x for x in PUBLIC if x[0] not in EXID]
+PUBLIC+=[[i,int(i[:4]),None,None,'Worked out','The posted list of teams stops in the middle of a group of teams with the same time. The other teams on that time are included, and all of them are ranked by the places of their three best riders on every stage.',3,''] for i in sorted(CUTT)]; PUBLIC=[x for x in PUBLIC if x[0] not in EXID]
 extra.sort(key=lambda r:(-r['season'],r['name']))
 XR={r['id']:r for r in extra}; MED=C.defaultdict(list)      # medaljer til landesiderne: internationale mesterskaber og Tour de l'Avenir
 for k,r in riders.items():
@@ -927,7 +978,7 @@ dump('avenir.json',AV)
 dump('medals.json',{c:sorted(v,key=lambda x:(-x[0],x[1],x[2])) for c,v in MED.items()})
 dump('champs.json',[{k:v for k,v in r.items() if k in('id','key','line','name','season','cat','nat','oneday','done','extra','gc','points','kom','youth','teams','wild','from','to','of','posted','pod') and v is not None} for r in extra])
 dump('notes.json',PUBLIC)
-RID={r['id'] for r in races}; dump('changes.json',[x for x in (json.load(open('data/changes.json',encoding='utf-8')) if os.path.exists('data/changes.json') else []) if x[2] in RID][:300])
+RID={r['id'] for r in races}; dump('changes.json',[x for x in (json.load(open('data/changes.json',encoding='utf-8')) if os.path.exists('data/changes.json') else []) if x[2] in RID])
 dump('official.json',OF)
 dump('riders.json',RL)
 SRC=json.load(open('data/ref/sources.json')); dump('sources.json',[[y,*[(lambda f:[f['file'],round(os.path.getsize('site/'+f['file'])/1000),f.get('note'),f.get('tid')] if f and f.get('file') and os.path.exists('site/'+f['file']) else None)(SRC['files'].get(f'{y}-{k}')) for k in('db','pts','cal')]] for y in sorted({r['season'] for r in races},reverse=True)])

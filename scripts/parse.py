@@ -1,6 +1,6 @@
 """Tolker en resultattråd til tal. Ingen AI: kun faste regler, og alt tvivlsomt giver en advarsel."""
 import glob,json,collections as C,html,json,re,unicodedata
-KINDS=[('youth',r'young|youth|u25|u23|\bwhite|under ?-?2[35]\b|^\W*-25\b'),('points',r'point|sprint|^p\b\W*$|\bgreen'),('kom',r'mountain|kom|climb|polka'),
+KINDS=[('youth',r'young|youth|u[/-]?25|u23|\bwhite|under ?-?2[35]\b|^\W*-25\b'),('points',r'point|sprint|^p\b\W*$|\bgreen'),('kom',r'mou?n?tain|king of|kom|climb|polka'),
        ('teams',r'team'),('gc',r'\bgc\b|general|overall|\byellow|final (result|standing|class)'),('stage',r'stage|result|race|finish order')]
 TABLE=re.compile(r"<table style='width:100%;'>(.*?)</table>",re.S)
 def text(s): return re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',s))).strip()
@@ -104,6 +104,69 @@ def parse(page,final=False):
         wide=re.sub(r"(Results?[^<]{0,20}(?:<[^>]*>|\s){1,6})<table style='width:[1-9]\d%;'>",r"\1<table style='width:100%;'>",page)
         if wide!=page and {'stage','ttt'}&set((q:=read(wide,final))[1]): return q
     return r
+def second(tables,B):
+    """Tabeller efter etapens resultat, som ingen brugbar overskrift havde: hvad de er, kan ses på indholdet"""
+    st=tables.get('stage') or {}; crew={slug(r[1]):r[2] for k in('stage','gc') for r in tables.get(k,{'rows':[]})['rows']}; squads={slug(t) for t in crew.values() if t}
+    if len(crew)<20: return
+    sig=lambda R:tuple(slug(str(r[1])) for r in R[:4])
+    used={(sig(t['rows']),len(t['rows'][0])>3 and str(t['rows'][0][-1])) for t in tables.values() if isinstance(t,dict)}; lead=st.get('lead') or 0; begun=False; L=[]
+    for label,raw in B:
+        R=[]; body=[r for r in raw if not re.fullmatch(r'(?i)rank|pos|name|team|rider|',(r or [''])[0]) or len(r)>1 and re.search(r"\d",r[-1])]
+        bare=len(body)>=3 and sum(bool(r) and (slug(r[0]) in crew or known(r[0])) for r in body)>=.7*len(body)          # listen har ingen kolonne med placeringer
+        for r in ([[str(i),*r] for i,r in enumerate(body,1)] if bare else raw):
+            c=[x for x in r if x]
+            if c and re.fullmatch(r'\(\d+\)',c[0]): c[0]=c[0][1:-1]
+            if c and (m:=re.match(r'(\d+)\.? (\S.*)',c[0])): c[:1]=[m[1],m[2]]
+            if len(c)<2 or not c[0].rstrip('.').isdigit(): continue
+            c[0]=c[0].rstrip('.'); R.append(c)
+        if len(R)<3 or len(R)<.8*(len(raw)-1): continue
+        S=sig([[0,r[1]] for r in R]); names=[slug(r[1]) for r in R]
+        if not begun: begun=S==sig(st.get('rows') or tables.get('ttt',{'rows':[]})['rows'] or [[0,'']]); continue      # tabeller i selve rapporten tæller ikke
+        rider=sum(n in crew for n in names)>=.7*len(names); team=not rider and sum(n in squads or known(r[1]) for n,r in zip(names,R))>=.7*len(names)
+        if not rider and not team: continue
+        tim=lambda v:bool(re.match(r"\+? ?\d+h|\+|s\.?t\.?|\d+'",v)) and (secs(re.sub(r'\s*\(\d+\)\)?$','',v)) is not None or bool(re.match(r's\.?t',v))); w=2 if team else 3
+        R=[[x.replace('’',"'") for x in r] for r in R]; R=[[*r[:-2],r[-2] if '(' in r[-2] else r[-2]+' '+r[-1]] if len(r)>w and re.fullmatch(r'\(\d+\)',r[-1]) else r for r in R]
+        if all(len(r)>w+1 and r[-1].isdigit() and tim(re.sub("h'",'h',r[-2])) for r in R): R=[[*r[:-2],re.sub("h'",'h',r[-2])] for r in R]          # placeringssummen står efter tiden
+        if len(R[0])==w and all(len(r)>w and tim(r[-1]) for r in R[1:]): R[0]=[*R[0],"0'00"]
+        gapfirst=len(R[0])>w and R[0][-1][:1]=='+'          # listen står i etapens rækkefølge: tiderne er afstand til den førende
+        R=[r for r in R if len(r)>=3]
+        if len(R)<3: continue
+        if rider and 'youth' not in tables and re.search(r'(?i)young|youth|u[/-]?25',label) and all(len(r)==3 and slug(r[2]) in squads for r in R): tables['youth']={'rows':[[i,r[1],r[2],None] for i,r in enumerate(R,1)]}; continue      # rækkefølgen er kendt, men ikke tiderne
+        kind='time' if sum(tim(r[-1]) for r in R)>=.9*len(R) else 'num' if all(r[-1].isdigit() for r in R) else None
+        if not kind or kind=='num' and team: continue
+        P=[int(m[1]) if (m:=re.search(r'\((\d+)\)\)?$',r[-1])) else None for r in R]; out=[]; g=0
+        for i,r in enumerate(R):
+            v=re.sub(r'\s*\(\d+\)\)?$','',r[-1]); pos=P[i] if None not in P and sorted(P)==list(range(1,len(P)+1)) else int(r[0])
+            if kind=='num': val=int(v)
+            elif re.match(r's\.?t',v): val=g
+            else:
+                val=secs(v); val=0 if val is None else val
+                if not i: base=val; val=0
+                elif '+' not in v and base and val>=base: val-=base
+                g=val
+            out.append([pos,r[1],val] if team else [pos,r[1],crew.get(slug(r[1]),''),val])
+        if gapfirst and kind=='time':
+            V=[secs(re.sub(r'\s*\(\d+\)\)?$','',r[-1])) for r in R]
+            if None in V: continue
+            low=min(V); out=[[i,q[1],*q[2:-1],v-low] for i,(v,q) in enumerate(sorted(zip(V,out),key=lambda x:x[0]),1)]; base=0
+        if out[0][0]!=1 and min(q[0] for q in out)!=1: continue
+        out.sort(key=lambda q:q[0]); L.append([S,kind,team,{'rows':out,**({'lead':base} if kind=='time' else {})},len(out)])
+    done=[set(slug(str(r[1])) for r in t['rows'][:6]) for t in tables.values() if isinstance(t,dict)]
+    same=lambda k,q:k in tables and sig(tables[k]['rows'])==q[0]
+    for i,q in enumerate(L):
+        S,kind,team,t,n=q
+        if team:
+            if 'teams' not in tables and 'ttt' not in tables or 'teams' not in tables and not same('ttt',q): tables['teams']=t
+        elif kind=='num':
+            if same('points',q) and tables['points']['rows'][0][3]==t['rows'][0][3] or same('kom',q) and tables['kom']['rows'][0][3]==t['rows'][0][3]: continue
+            later=[x for x in L[i+1:] if x[1]=='num']
+            if 'points' not in tables and ('kom' not in tables or any(same('kom',x) for x in later)): tables['points']=t
+            elif 'kom' not in tables and 'points' in tables and any(same('points',x) for x in L[:i]): tables['kom']=t
+        elif kind=='time' and not t['lead'] and 'youth' not in tables and 'gc' in tables and n<.9*len(tables['gc']['rows']) and any(x[1]=='num' for x in L[:i]): tables['youth']=t
+        elif kind=='time' and t['lead'] and t['lead']>=((tables['gc'].get('lead') or 1e9) if 'gc' in tables else 1.15*lead) and lead:
+            if same('gc',q) and len(tables['gc']['rows'])>=n and not('youth' not in tables and any(same('gc',x) for x in L[:i])): continue
+            if 'gc' not in tables and n>=10: tables['gc']=t
+            elif 'youth' not in tables and 'gc' in tables and ('points' in tables or 'kom' in tables) and any(x[1]=='num' for x in L[:i]): tables['youth']=t
 def read(page,final=False):
     """-> (posted, tables, warnings). Tid: rækker er [pos, rytter, hold, sekunder efter]; point: [pos, rytter, hold, point].
     Holdlister ('teams' og holdtidskørsel 'ttt') er [pos, hold, sekunder efter]."""
@@ -132,7 +195,7 @@ def read(page,final=False):
         if (len(raw)>=40 or len(raw)>=10 and len(raw[1])==4 and re.search(r"[:'hs]",raw[1][3])) and len(raw[0])==4 and raw[0][0]=='1' and re.fullmatch(r'-?|winner|00:00',raw[0][3],re.I): raw=[[*raw[0][:3],"0'00"],*raw[1:]]      # vindertiden mangler: 0 betyder ukendt
         if len(raw)>1 and re.fullmatch('[a-z]',raw[0][0]) and raw[1][0]=='2': raw[0]=['1',*raw[0][1:]]                      # tastefejl i vinderens placering
         if len(raw)>4 and hdr and hdr[0] in('Name','Team') and all(len(x)==len(hdr) and x[0] and not x[0][0].isdigit() for x in raw) and "'" in raw[0][-1] and secs(raw[0][-1]) and all(re.match(r"\+|s.?t|\d",x[-1]) for x in raw): raw=[[str(i),*x] for i,x in enumerate(raw,1)]
-        if len(raw)>=8 and all(len(x)==3 and not x[0] and re.search('[^\\W\\d]{2}',x[1]) for x in raw) and "'" in raw[0][2] and secs(raw[0][2]) and all(re.match(r"\+|s.?t",x[2]) for x in raw[1:]): raw=[[str(i),*x[1:]] for i,x in enumerate(raw,1)]; label='TTT'      # holdliste med trøjebillede i stedet for placering
+        if len(raw)>=8 and all(len(x)==3 and not x[0] and re.search(r'[^\W\d]{2}',x[1]) for x in raw) and "'" in raw[0][2] and secs(raw[0][2]) and all(re.match(r"\+|s.?t",x[2]) for x in raw[1:]): raw=[[str(i),*x[1:]] for i,x in enumerate(raw,1)]; label='TTT'      # holdliste med trøjebillede i stedet for placering
         if len(raw)>10 and sum(not x[0] for x in raw)>=.4*len(raw) and all(len(x)==3 and (not x[0] and not x[2] or x[0].isdigit() and (secs(x[2]) is not None or re.match('s.?t',x[2]))) for x in raw): raw=[x for x in raw if x[0]]; label='TTT'      # holdets ryttere på linjen under
         if len(raw)>4 and all(len(x)==4 and x[0].isdigit() and not x[1] and x[2] for x in raw): raw=[[x[0],*x[2:]] for x in raw]; label='Teams' if re.search('team',label,re.I) and B else 'TTT'
         if len(raw)>3 and len(raw[0])+1==len(raw[1]) and raw[0][0]=='1' and all(x[-1][:1]=='+' or re.match('s.?t',x[-1]) for x in raw[1:4]): raw[0]=[*raw[0],"0'00"]
@@ -147,6 +210,7 @@ def read(page,final=False):
         if len(raw)>=5 and all(r and pos(r) and not r[0].isdigit() for r in raw) and (all(len(r)==3 and slug(r[1]) in squads for r in raw) or all(len(r)==2 and slug(r[0]) in squads for r in raw)): raw=[[pos(r)[1],*r] for r in raw]      # placeringen står kun i parentes
         kinds=[k for k,rx in KINDS if len(label)<60 and re.search(rx,label,re.I)]
         kind=kinds[0] if kinds else None
+        if kind=='points' and 'kom' in kinds and re.search(r'(?i)^\W*(mou?n?tains?|kom)\W+points?\b',label): kind='kom'          # 'Mountain points'
         if label=='TTT':
             L=[]
             for i,x in enumerate(raw): L.append([int(x[0]),x[1],0 if not i else L[-1][2] if re.match('s.?t',x[2]) else secs(x[2]) or 0])
@@ -154,7 +218,7 @@ def read(page,final=False):
             continue
         if kind=='youth' and not cand and len(raw)>=40 and len(raw[0])==4 and "'" in raw[0][3]: kind=None; kinds=[]; label=''          # første store tabel er etapen
         if kind=='gc' and len(raw)>=10 and len(raw[0])==4 and secs(raw[0][3]) and 'stage' not in {c[0] for c in cand} and (g:=next((c for c in cand if c[0]=='gc'),None)) and secs(raw[0][3])>1.3*(g[1].get('lead') or 1e9): g[0]='stage'
-        if not cand and not late and not full and (kind in(None,'stage') or raw is B[0][1]) and 10<=len(raw)<40 and all(len(x) in(2,3) and x[0].isdigit() and re.match('[^\\W\\d]{2}',x[1]) and (len(x)<3 or re.match('[^\\W\\d]',x[2]) and not re.match('s.?t',x[2])) for x in raw):
+        if not cand and not late and not full and (kind in(None,'stage') or raw is B[0][1]) and 10<=len(raw)<40 and all(len(x) in(2,3) and x[0].isdigit() and re.match(r'[^\W\d]{2}',x[1]) and (len(x)<3 or re.match('[^\\W\\d]',x[2]) and not re.match('s.?t',x[2])) for x in raw):
             late.append(['stage',{'rows':[[int(x[0]),x[1],x[2] if len(x)>2 else '?',None] for x in raw]},[f'stage: kun de første {len(raw)}, uden tider'],2]); continue
         both=kind=='gc' and 'stage' in kinds and re.search('&|and',label)
         if len(raw)>1 and len(raw[0]) in(3,4) and len(raw[1])==len(raw[0]) and raw[0][0]=='1' and re.fullmatch(r'-|winner|00:00',raw[0][-1],re.I) and re.match(r"\+|s.?t",raw[1][-1]): raw[0]=[*raw[0][:-1],"0'00"]
@@ -200,7 +264,7 @@ def read(page,final=False):
         said=set(); otl=[]; every=warn; warn=[]
         def note(key,m):
             if key not in said: said.add(key); warn.append(f'{kind}: {m}')
-        rows=[]; lead=None; gap=0; team=kind in('teams','ttt'); n=2 if team else 3; paren=0
+        rows=[]; LN=[]; lead=None; gap=0; team=kind in('teams','ttt'); n=2 if team else 3; paren=0
         shared=kind=='stage' and sum(r[0]==raw[0][0] for r in raw)>3   # holdtidskørsel: holdets placering står ved alle ryttere
         for i,r in enumerate(raw,1):
             c=list(r)
@@ -218,15 +282,16 @@ def read(page,final=False):
             if len(c)==n and not c[0].isdigit() or team and len(c)>n and not c[0].isdigit() and re.search(r'\(\d+\)$',c[-1]): c.insert(0,str(i))
             if len(c)>n+1: c=[*c[:n],next((x for x in c[n:] if re.search(r'\(\d+\)',x)),c[n] if kind not in('points','kom') and re.fullmatch(r'[-+=]?\d*',c[-1]) and re.search(r"[+'h]|s.?t",c[n]) else c[-1])]       # dagens tal + samlet: brug det samlede
             if len(c)==n+1 and re.fullmatch(r'OOT|OTL|DNF|DNS|DS?Q|HD|withdr\w+',c[-1],re.I): otl.append(c[1:n]); continue
+            if len(c)==n+1 and c[0] in('','=','-','–') and rows and re.search(r'[^\W\d]{2}',c[1]): c[0]=str(rows[-1][0] if str(rows[-1][-1])==c[-1] else i)          # placeringen er udeladt ved lige mange point
             if len(c)!=n+1 or not c[0].isdigit(): warn.append(f'{kind}: række {i} sprunget over: {c}'); continue
-            pos=int(c[0]); q=re.search(r'\s*\((\d+)\)+ ?\w?$',c[-1]); v=c[-1][:q.start()] if q else c[-1]
+            pos=num=int(c[0]); q=re.search(r'\s*\((\d+)\)+ ?\w?$',c[-1]); v=c[-1][:q.start()] if q else c[-1]
             if q: pos=int(q[1]); paren+=1
             if NA.fullmatch(v): v='0' if kind in('points','kom') else '?'
             if kind in('points','kom'):
                 if not v.isdigit(): warn.append(f'{kind}: ulæseligt pointtal {v!r}'); continue
                 val=int(v)
             elif re.fullmatch(r's\.?t\.?|so',v,re.I): val=gap
-            elif v=='?': rows.append([pos,*c[1:-1],None]); continue
+            elif v=='?': rows.append([pos,*c[1:-1],None]); LN.append(num); continue
             else:
                 val=secs(v.replace('`',''))
                 if val is None: warn.append(f'{kind}: ulæselig tid {v!r}'); continue
@@ -236,7 +301,13 @@ def read(page,final=False):
                 if val<gap and not shared and not q: note('fald',f'tid falder i række {i}')
                 gap=val
             if pos!=i and not shared and not q: note('pos',f'placering {pos} i række {i}')
-            rows.append([pos,*c[1:-1],val])
+            rows.append([pos,*c[1:-1],val]); LN.append(num)
+        gl=next((c[1].get('lead') for c in cand if c[0]=='gc'),None) or 0
+        if paren>=len(rows)-1>1 and not(kind=='teams' and lead and gl and lead<2.6*gl) and LN==list(range(1,len(rows)+1)) and set(LN)!={r[0] for r in rows} and all(r[-1] is not None for r in rows) and all(a[-1]<=b[-1] for a,b in zip(rows,rows[1:])) and any(p not in {r[0] for r in rows} and not any(a[0]<p and b[0]<p and a[0]==b[0] and a is not b for a in rows for b in rows) for p in LN[:max(1,len(LN)-1)]):
+            for r,j in zip(rows,LN): r[0]=j      # listen er i rækkefølge, men parentesen springer over pladser (udeladte fyldryttere eller en placeringssum): listens egne numre gælder
+            paren=0
+        if not paren and kind in('youth','teams') and LN!=sorted(LN) and sorted(LN)==list(range(1,len(LN)+1)) and all(r[-1] is not None for r in rows) and all(a[-1]<b[-1] for a,b in zip(rows,rows[1:])):
+            for i,r in enumerate(rows,1): r[0]=i          # numrene er byttet om, men tiderne viser rækkefølgen
         if paren: rows.sort(key=lambda r:r[0])     # tallet i parentes er den rigtige placering, også når rækkerne er rodet sammen
         if lead is not None and rows and (low:=min(r[-1] for r in rows if r[-1] is not None))<0:       # tider regnet fra en anden end den hurtigste
             lead+=low; rows=[[*r[:-1],r[-1] if r[-1] is None else r[-1]-low] for r in rows]
@@ -250,12 +321,18 @@ def read(page,final=False):
     ks=[c[0] for c in cand]
     if late and not {'stage','ttt'}&set(ks) and (late[0][0]=='stage' or sum(known(r[1]) for r in late[0][1]['rows'])>.6*len(late[0][1]['rows'])): cand.append(late[0]); ks.append(late[0][0])      # nødløsning, når intet andet er etapen
     if ks.count('gc')>1 and not {'stage','ttt'}&set(ks) and len(cand[ks.index('gc')][1]['rows'])>=40: cand[ks.index('gc')][0]='stage'      # etapen står fejlagtigt som 'General classification'
+    if ks.count('stage')>1 and 'gc' not in ks and re.search(r'(?i)<title>[^<]*(stage|etape)',page):
+        X=[c for c in cand if c[0]=='stage' and len(c[1]['rows'])>=40 and c[1].get('lead')]
+        if len(X)>1 and max(X,key=lambda c:c[1]['lead'])[1]['lead']>32400>min(c[1]['lead'] for c in X): max(X,key=lambda c:c[1]['lead'])[0]='gc'; ks=[c[0] for c in cand]
     for k in('stage','gc','ttt','points','kom','youth','teams'):
         L=[(min(len(t['rows']),40) if k in('stage','gc') else len(t['rows']),q,i,t,m) for i,(kk,t,m,q) in enumerate(cand) if kk==k]
         if not L: continue
         if k=='stage' and 'gc' not in ks and len(L)>1 and not re.search(r'(?i)<title>[^<]*(champion|stage|etape|olympic)',page):      # enkeltstart over to dage (endagsløb): resultatet er den samlede tid, ikke første afdeling
             A=sorted((x for x in L if len(x[3]['rows'])>=30 and x[3].get('lead')),key=lambda x:-x[3]['lead'])
             if len(A)>1 and A[1][3]['lead']>1800 and 1.8<A[0][3]['lead']/A[1][3]['lead']<2.3 and len(A[0][3]['rows'])>=.9*len(A[1][3]['rows']): L=A[:1]
+        if k in('points','kom','youth') and (crew:={slug(r[1]) for x in cand if x[0] in('stage','gc') for r in x[1]['rows'] if len(r)==4}) and len(crew)>=20:
+            G=[x for x in L if sum(slug(str(r[1])) in crew for r in x[3]['rows'])>=.5*len(x[3]['rows'])]; L=G or [x for x in L if sum(known(str(r[1])) for r in x[3]['rows'])<.6*len(x[3]['rows'])]
+            if not L: continue
         best=max(L,key=lambda x:(x[0],x[1],-x[2] if k=='stage' else x[2])); tables[k]=best[3]; warn+=best[4]
         if 'otl' in best[3]: tables['otl']=best[3].pop('otl')
     if tables.get('gc') and not {'points','kom'}&set(tables):         # overskrifterne er hele sætninger: brug den faste rækkefølge
@@ -268,6 +345,8 @@ def read(page,final=False):
                 g=0; out=[]
                 for i,q in enumerate(L[-1]): g=0 if not i else g if q[-1]=='s.t.' else secs(q[-1]); out.append([int(q[0]),*q[1:-1],g])
                 tables[k]={'lead':secs(L[-1][0][-1]),'rows':out}
+    if (y:=tables.get('youth')) and 0<(y.get('lead') or 0)<.5*((tables.get('stage') or {}).get('lead') or 0): del tables['youth']      # pointliste læst som tider
+    if re.search(r'(?i)<title>[^<]*(stage|etape|prologue|final)',page): second(tables,B)
     home={r[1]:r[2] for k in('gc','stage') for r in tables.get(k,{'rows':[]})['rows']}
     for k in('points','kom'):
         for r in tables.get(k,{'rows':[]})['rows']: r[2]=r[2] or home.get(r[1],'')
