@@ -697,3 +697,10 @@ find.onkeydown=e=>{const A=[...hits.querySelectorAll('a')];if(e.key=='Escape')hi
 hits.onclick=()=>{find.value='';hits.hidden=true};document.addEventListener('click',e=>{if(!e.target.closest('.find'))hits.hidden=true});
 go()
 }
+// for lange navne i smalle kolonner: fornavnet bliver til et forbogstav, før efternavnet afkortes
+const fitNames=again=>main.querySelectorAll('.sq td:first-child>a[href^="#rider--"]').forEach(a=>{
+  if(a.dataset.full){if(!again)return;a.textContent=a.dataset.full;delete a.dataset.full;a.removeAttribute('title')}
+  const c=a.parentNode,n=a.textContent;if(c.scrollWidth<=c.clientWidth||!n.includes(' '))return;
+  a.dataset.full=a.title=n;a.textContent=[...n][0]+'. '+n.slice(n.indexOf(' ')+1)});
+new MutationObserver(()=>fitNames()).observe(main,{childList:true,subtree:true});
+addEventListener('resize',()=>fitNames(true));document.fonts?.ready.then(()=>fitNames(true));
