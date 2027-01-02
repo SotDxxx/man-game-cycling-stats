@@ -422,6 +422,8 @@ def clean(R):
 # Etaper, hvor opslaget findes, men resultatet ikke kan læses (som regel et billede): vises med link til opslaget
 MISS=C.defaultdict(dict); LOST=[]; TYPED=[]; ODD=[]
 PATCH=json.load(open('data/ref/patches.json'))
+TTTO={k:v for k,v in json.load(open('data/ref/ttt-order.json',encoding='utf-8')).items() if k[0]!='_'}
+ordn=lambda n:f"{n}{'th' if 10<n%100<14 else {1:'st',2:'nd',3:'rd'}.get(n%10,'th')}"
 GTS={'giro-d-italia','tour-de-france','vuelta-a-espana'}
 def shown(plan,k,level):
     """Kategorien på siden: Grand Tours og monumenter har deres egen, også før 2013, hvor kalenderen mangler."""
@@ -463,6 +465,9 @@ for R in map(clean,files):
         for r in T['stage']['rows']: by.setdefault(r[2],[]).append(r[3])
         if len({r[0] for r in T['stage']['rows']})<=len(by): continue                  # rækkerne har allerede holdets placering
         L=sorted((sorted(g)[min(4 if y>=2025 else TTN,len(g))-1],i,t) for i,(t,g) in enumerate(by.items())); low=L[0][0]
+        for u,v in TTTO.get(str(s['tid']),[]):        # samme tid, hvor holdlisten i spillet viser den anden rækkefølge
+            i,j=(next((k for k,q in enumerate(L) if q[2]==w),None) for w in(u,v))
+            if i is not None and j is not None and i>j and L[i][0]==L[j][0]: L.insert(j,L.pop(i)); public(R,n,'Worked out',f"{u} and {v} finished in the same time. The rider list in the post has {v} first, but the team result in the game has {u} first, and so do the official points. {u} is therefore placed {ordn(j+1)} here.")
         T['ttt']={'lead':T['stage']['lead']+low,'rows':[[i,t,g-low] for i,(g,_,t) in enumerate(L,1)]}
     S=sorted((int(k),v) for k,v in R['stages'].items() if k.isdigit()); final=R['stages'].get('final')
     if len(S)>1 and not R.get('extra') and not R.get('oneday') and S[0][0]<2 and 'gc' not in S[0][1]['tables'] and len(S[0][1]['tables'].get('stage',{'rows':[]})['rows'])>=20 and any('gc' in q['tables'] for _,q in S[1:]):      # samlet stilling efter første etape: det er etapens resultat
