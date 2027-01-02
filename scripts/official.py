@@ -1,6 +1,6 @@
 """De officielle ranglister fra forum 31 (ProTour) og 39 (Continental).
 2009-2012: tabellerne gemmes i data/ref/official-old.json, fordi sæsonerne ikke kan beregnes. Alle andre år: kun et link til tråden."""
-import re,json,os,html,datetime as D,sys
+import re,json,os,html,datetime as D,sys,collections
 import fetch
 from parse import slug
 OLD='data/ref/official-old.json'; OUT='data/ref/official.json'
@@ -118,7 +118,24 @@ def new():
                 k=f'{y}-{m[1]}'; fin='Final' if re.search(r'\bfinal\b',n,re.I) and not re.search('pre-?final',n,re.I) else html.unescape(n)
                 if k not in S or S[k][1]!='Final' and t>S[k][0]: S[k]=[t,fin]
     json.dump(S,open(OUT,'w',encoding='utf-8'),ensure_ascii=False,indent=0); return S
+def forum(S,F='data/ref/forum.json'):
+    """Til eksporten af ranglister: holdenes ikoner, landekoder og sæsonens antal løbsdage pr. division, som de står i de seneste ranglister."""
+    O=json.load(open(F,encoding='utf-8')) if os.path.exists(F) else {'nat':{},'mic':{},'rd':{}}; C=collections.defaultdict(collections.Counter)
+    for k,(t,_) in S.items():
+        y=k[:4]
+        if not os.path.exists(f'cache/{t}.html') and y in O['mic'] and k in O.get('seen',{}) and O['seen'][k]==t: continue
+        try: h=page(t)
+        except Exception as x: print('OBS rangliste kan ikke hentes',t,repr(x)[:80]); continue
+        O.setdefault('seen',{})[k]=t; M=O['mic'].setdefault(y,{})
+        for u,n in re.findall(r"pcmdaily\.com/(images/mg/[\w/]*?[Mm]icros?/\w+\.png)'[^>]*class='forum-img' />(?:</span>)?\s*</td>\s*<td>([^<]+)</td>",h): M[slug(html.unescape(n))]=u
+        for n,c in re.findall(r'<td>([^<]+)</td><td>([A-Z]{3})</td>',h): C[slug(html.unescape(n))][c]+=1
+        for q in blocks(h):
+            H=[x.lower() for x in q[0]] if q else []
+            if 'pprd' in H and 'proj' in H:
+                f=lambda r,x:float(r[H.index(x)].replace(',','.')); v=sorted(round(f(r,'proj')/(f(r,'total')/f(r,'rd'))) for r in q[1:] if len(r)==len(H) and f(r,'total')>200); 
+                if v: O['rd'].setdefault(y,{})[k[5:]]=v[len(v)//2]
+    json.dump(O,open(F,'w',encoding='utf-8'),ensure_ascii=False,separators=(',',':')); return O,C
 if __name__=='__main__':
     if '--old' in sys.argv or not os.path.exists(OLD):
         for k,v in old().items(): print(k,len(v['t']),v['t'][:1],v['t'][-1:],len(v['r']),v['r'][:1],v['r'][-1:],v['src'])
-    S=new(); finals(S); print(len(S),'officielle ranglister;',{k:v for k,v in S.items() if k[:4]=='2026'})
+    S=new(); finals(S); forum(S); print(len(S),'officielle ranglister;',{k:v for k,v in S.items() if k[:4]=='2026'})

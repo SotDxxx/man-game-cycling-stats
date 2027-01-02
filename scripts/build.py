@@ -919,6 +919,28 @@ for y in PR:
     for (t,m,c),v in PT[y].items():
         if t in teams: q=AT[LINE[t],teams[t].get('div') or '',c]; q[0]+=v[0]; q[1]+=v[1]
 dump('pts/all.json',{'r':[[*a,*b] for a,b in AR.items()],'t':[[*a,*b] for a,b in AT.items()]})
+# Eksport fra Rankings (Excel): point pr. rytter/hold, løb og måned. Kun sæsoner, hvor siden selv beregner pointene
+FO=json.load(open('data/ref/forum.json',encoding='utf-8')); OLDS={int(k[:4]) for k in OF['old']}
+for y in sorted({r['season'] for r in races if P.scale(r['season'])}-OLDS):
+    L=sorted([r for r in races if r['season']==y],key=lambda r:(r['from'] or '9',r['name'])); N={r['id']:i for i,r in enumerate(L)}; TI=[k for k,t in teams.items() if t['season']==y and t.get('div')]; TN={k:i for i,k in enumerate(TI)}
+    K={k:r['teams'][str(y)][1] for k,r in riders.items() if str(y) in r['teams'] and r['teams'][str(y)][1] in TN}; nm={k:riders[k]['name'] for k in K}
+    for t in TI:
+        for k,n in SQ.get(t,{}).items():
+            if k not in K: K[k]=t; nm[k]=riders[k]['name'] if k in riders else n
+    RI_=[[k,nm[k],FO['nat'].get(iso(k),''),TN[t]] for k,t in K.items()]; RN={q[0]:i for i,q in enumerate(RI_)}; X=C.defaultdict(lambda:[0,0]); E=C.defaultdict(set)
+    for k,r in riders.items():
+        for q in r['res']:
+            if q[0] not in N: continue
+            if q[6] in TN and q[6] not in RI[q[0]]['wild']: E[TN[q[6]]].add(N[q[0]])
+            if q[3]=='DNF': continue
+            m=mon(q[0],q[2]); v=0 if q[6] in RI[q[0]]['wild'] else q[8] or 0; w=iswin(q)
+            if k in RN and (v or w and q[7]!='TTT'): x=X['r',RN[k],N[q[0]],m]; x[0]+=v; x[1]+=w and q[7]!='TTT'
+            if v and q[6] in TN: X['t',TN[q[6]],N[q[0]],m][0]+=v
+    for t in TI:
+        for x in teams[t]['res']:
+            if iswin(x) and x[0] in N: X['t',TN[t],N[x[0]],mon(x[0],x[2])][1]+=1
+    mic=FO['mic'].get(str(y),{}); run=y==max(CAL) and not all(q.get('date') and any(CALID.get((y,c))==r['id'] and r['done'] for r in L) for c,q in CAL[y].items())
+    dump(f'export/{y}.json',{'races':[[r['id'],r['name'],r['cat'],mon(r['id'],r['from']),RDN.get(r['id'],0)] for r in L],'t':[[i,mic.get(slug(teams[i]['name'])),sorted(E[TN[i]])] for i in TI],'r':RI_,'p':{z:[[*k[1:],*map(int,v)] for k,v in X.items() if k[0]==z] for z in 'tr'},'rd':{d:FO['rd'].get(str(y),{}).get(d) or {'PT':180,'PCT':163,'CT':140}[d] for d in('PT','PCT','CT')} if run and y>=2023 else None})
 for y in PR:                                  # kontrol: summerne skal give de samme totaler som ranglisterne
     S=C.Counter(); W=C.Counter()
     for (t,_,_),v in PT[y].items(): S[t]+=v[0]; W[t]+=v[1]
