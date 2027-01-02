@@ -897,6 +897,7 @@ for k,n,Q,c,s_,ex,*_ in RL:
         if v is not None and q[1]: WL.setdefault(q[0],[]).append([k,v,q[0],p,t3]); best=max(best or (0,0),(v,q[0]))
     if not won and best: WL.setdefault('all',[]).append([k,*best,p,t3])
 dump('winless.json',{y:sorted(L,key=lambda x:(-x[1],-x[3],x[0]))[:200 if y=='all' else 100] for y,L in WL.items()})
+dump('ovl.json',{k:o for k,n,Q,*_ in RL if (o:={q[0]:v for q in Q if q[1] and (v:=(STAT.get(q[0],{}).get(k) or [None]*15)[14]) is not None})})
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
 # Ranglister pr. måned og kategori: point (uden wildcard) og sejre, lagt sammen pr. rytter og hold. Måned 0: løbet har ingen dato i kalenderen.
 XC={r['id']:r['cat'] for r in extra}; RI={r['id']:r for r in races}; mon=lambda i,d:int(d[5:7]) if RI[i]['cal'] and d else 0; iswin=lambda q:q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int))
@@ -941,6 +942,21 @@ for y in sorted({r['season'] for r in races if P.scale(r['season'])}-OLDS):
             if iswin(x) and x[0] in N: X['t',TN[t],N[x[0]],mon(x[0],x[2])][1]+=1
     mic=FO['mic'].get(str(y),{}); run=y==max(CAL) and not all(q.get('date') and any(CALID.get((y,c))==r['id'] and r['done'] for r in L) for c,q in CAL[y].items())
     dump(f'export/{y}.json',{'races':[[r['id'],r['name'],r['cat'],mon(r['id'],r['from']),RDN.get(r['id'],0)] for r in L],'t':[[i,mic.get(slug(teams[i]['name'])),sorted(E[TN[i]])] for i in TI],'r':RI_,'p':{z:[[*k[1:],*map(int,v)] for k,v in X.items() if k[0]==z] for z in 'tr'},'rd':{d:FO['rd'].get(str(y),{}).get(d) or {'PT':180,'PCT':163,'CT':140}[d] for d in('PT','PCT','CT')} if run and y>=2023 else None})
+# Eksport fra landesiderne: løb, top 10, evner og træning for landets ryttere. Prøves først på ét land
+XNAT={'gr'}; BYN=C.defaultdict(list)
+for k,n,Q,c,*_ in RL:
+    if Q and c in XNAT: BYN[c].append(k)
+for c,L in BYN.items():
+    ids={}; idx=lambda i:ids.setdefault(i,len(ids)); O_={'r':[],'x':[],'t':[],'st':[],'tr':[]}
+    for n,k in enumerate(L):
+        r=riders[k]; G={}; O_['r'].append([k,r['name'],r.get('born'),r.get('height'),r.get('weight')])
+        for q in r['res']:
+            g=G.setdefault(q[0],[None,0,q[2],q[6]]); g[1]+=(q[8] if len(q)>8 else 0) or 0; g[2]=max(g[2],q[2])
+            if q[1] in('day','gc') and g[0] is None: g[0]=q[3]
+            if isinstance(q[3],int) and q[3]<=10 and q[1]!='teams': O_['t'].append([n,idx(q[0]),q[1],q[2],q[3],q[5],q[6],(q[8] if len(q)>8 else 0) or 0,q[7]])
+        for i,g in G.items(): O_['x'].append([n,idx(i),*g,RDN.get(i,0),1 if i in RI and g[3] in RI[i]['wild'] else 0])
+        O_['st']+=[[n,int(y),*v] for y,v in (r.get('st') or {}).items()]; O_['tr']+=[[n,*x] for x in r.get('tr') or []]
+    dump(f'export/nation-{c}.json',{'ids':list(ids),'xt':{t:teams[t]['name'] for t in {x[5] for x in O_['x']}|{x[6] for x in O_['t']} if t in teams},**O_})
 for y in PR:                                  # kontrol: summerne skal give de samme totaler som ranglisterne
     S=C.Counter(); W=C.Counter()
     for (t,_,_),v in PT[y].items(): S[t]+=v[0]; W[t]+=v[1]

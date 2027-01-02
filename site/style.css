@@ -168,3 +168,5 @@ span.nw{white-space:nowrap}.sub+.flt{margin-top:18px}
 .dnk+.note{margin-bottom:22px}#dn2,#dn3,#dn4,#dn5{margin-top:34px}@media(max-width:600px){.dnk{gap:14px 0}.dnk>div{width:50%}}
 .rs.ov{margin-top:8px}.rs.ov small{display:block;font-weight:400;color:var(--soft)}
 @media(max-width:600px){.cols.fp{overflow-x:clip}}
+.xp{margin:14px 0 20px}.xp button{font:inherit;font-weight:600;color:inherit;background:none;padding:8px 14px;border:1px solid var(--line);border-radius:6px;cursor:pointer}.xp button:hover{border-color:currentColor}.xp span{margin-left:8px}
+.more a.lnk{color:inherit}
