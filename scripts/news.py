@@ -32,8 +32,9 @@ def make(items,races,riders,ex,FL,load,nat,extra=(),teams={},mark={}):
                 if len(top)<3 and all(D['teamlist'][a[2]][0]!=q[4] for q in top): top.append([len(top)+1,None,None,None,*D['teamlist'][a[2]][:3],a[3]])
         else: top=[[a[0],*D['riders'][a[1]],*D['teamlist'][a[2]][:3],a[3]] for a in t['rows'][:3]]
         last=m['done'] and not m['oneday'] and not any(q['n']!='final' for q in S[i+1:]); G=next((q['t']['gc']['rows'] for q in (reversed(S) if last else [s]) if q['t'].get('gc',{}).get('rows')),[]) if not m['oneday'] else []
+        gl=next((q['t']['gc'].get('lead') for q in (reversed(S) if last else [s]) if q['t'].get('gc',{}).get('rows')),None) if not m['oneday'] else None
         gc=[[a[0],*D['riders'][a[1]],a[3],*D['teamlist'][a[2]][:2]] for a in G[:3]]
-        out={'id':rid,'name':m['name'],'nat':m['nat'],'cat':m['cat'],'season':m['season'],'n':None if m['oneday'] else n,'date':s['date'],'i':i+1,'type':s['type'],'lead':t.get('lead'),'top':top,'gc':gc,'last':last}
+        out={'id':rid,'name':m['name'],'nat':m['nat'],'cat':m['cat'],'season':m['season'],'n':None if m['oneday'] else n,'date':s['date'],'i':i+1,'type':s['type'],'lead':t.get('lead'),'top':top,'gc':gc,'gl':gl,'last':last}
         F=[]; add=lambda sc,kind,h,b='':F.append((sc-(35 if kind in used else 0),kind,h,b)); race=f"[[l|race--{rid}|{m['name']}]]"
         if not top or top[0][0]!=1: return {**out,'news':None}
         if ttt: return {**out,'news':[f"{top[0][5]} wins {'the team time trial in ' if not m['oneday'] else ''}{race}",(f"[[r|{gc[0][1]}|{gc[0][2]}]] is the overall leader." if gc and not last else f"It is victory number {TW[top[0][4]]} of the season for the team." if TW[top[0][4]]>1 and m['season']==now else '')]}
