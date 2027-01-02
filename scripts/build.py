@@ -886,6 +886,17 @@ def status(k):
         b=D.date.fromisoformat(x[4]) if x[4] else today; return ['Retired' if today.year-b.year-((today.month,today.day)<(b.month,b.day))>=37 else 'No Contract',None]
     t=tkey(x[2]); n=REF[NY]['t'][t]['name'] if t else x[2]; i=f'{slug(n)}-{NY}'; return [n,i if i in teams else None]
 RL=sorted([[k,r['name'],[[y,*v,*r['teams'][str(y)],r['pts'][str(y)],r['wc'][str(y)],REF.get(y,NONE)['t'].get(slug(r['teams'][str(y)][0]),{}).get('div') if v[0] else None,*([LOANS[y][k][0]] if k in LOANS[y] else [])] for y,v in sorted(stat(r).items(),reverse=True)],r.get('nat'),status(k),1 if all(x[0] in EXID for x in r['res']) and r['res'] else 0,int(r['born'][:4]) if r.get('born') else None,quits(r) or 0,other(r) or 0,{y:w for y in r['teams'] if (w:=(STAT.get(int(y),{}).get(k) or [None]*19)[18])} or 0] for k,r in riders.items()],key=lambda x:x[1])
+# De stærkeste ryttere uden en sejr: [rytter, OVL, sæson, MG Points indtil da, top 3 indtil da]. Pr. sæson: ingen sejr til og med sæsonen
+WL={}
+for k,n,Q,c,s_,ex,*_ in RL:
+    if ex: continue
+    best=None; p=t3=0; won=False
+    for q in sorted(Q,key=lambda q:q[0]):
+        won=won or q[2]>0; p+=q[7]; t3+=q[3]; v=(STAT.get(q[0],{}).get(k) or [None]*15)[14]
+        if won: break
+        if v is not None and q[1]: WL.setdefault(q[0],[]).append([k,v,q[0],p,t3]); best=max(best or (0,0),(v,q[0]))
+    if not won and best: WL.setdefault('all',[]).append([k,*best,p,t3])
+dump('winless.json',{y:sorted(L,key=lambda x:(-x[1],-x[3],x[0]))[:200 if y=='all' else 100] for y,L in WL.items()})
 now=races[0]['season']; top=sorted([[r[0],r[1],r[3],q[2],q[7]] for r in RL for q in r[2] if q[0]==now and q[2]],key=lambda x:(-x[3],-x[4]))[:10]
 # Ranglister pr. måned og kategori: point (uden wildcard) og sejre, lagt sammen pr. rytter og hold. Måned 0: løbet har ingen dato i kalenderen.
 XC={r['id']:r['cat'] for r in extra}; RI={r['id']:r for r in races}; mon=lambda i,d:int(d[5:7]) if RI[i]['cal'] and d else 0; iswin=lambda q:q[3]==1 and (q[1] in('day','gc') or isinstance(q[1],int))
